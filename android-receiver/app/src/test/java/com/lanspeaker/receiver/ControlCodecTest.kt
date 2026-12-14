@@ -230,14 +230,14 @@ class ControlCodecTest {
 
     @Test
     fun helloStrictValidationAndVersionOrdering() {
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.remove("protocolVersion") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("protocolVersion", "1") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("protocolVersion", 1.5) })
-        assertControlError(ErrorCode.UNSUPPORTED_VERSION, mutate("hello_balanced") { it.put("protocolVersion", 2) })
-        assertControlError(ErrorCode.UNSUPPORTED_VERSION, mutate("hello_balanced") { it.put("protocolVersion", 0) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.remove("protocolVersion") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("protocolVersion", "1") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("protocolVersion", 1.5) })
+        expectControlError(ErrorCode.UNSUPPORTED_VERSION, mutate("hello_balanced") { it.put("protocolVersion", 2) })
+        expectControlError(ErrorCode.UNSUPPORTED_VERSION, mutate("hello_balanced") { it.put("protocolVersion", 0) })
         // Version is checked before the remaining fields, so an unsupported hello reports
         // unsupportedVersion even if other fields are broken.
-        assertControlError(
+        expectControlError(
             ErrorCode.UNSUPPORTED_VERSION,
             mutate("hello_balanced") {
                 it.put("protocolVersion", 2)
@@ -246,23 +246,23 @@ class ControlCodecTest {
             },
         )
 
-        assertControlError(ErrorCode.INVALID_MODE, mutate("hello_balanced") { it.put("preferredMode", "turbo") })
-        assertControlError(ErrorCode.INVALID_MODE, mutate("hello_balanced") { it.put("preferredMode", "") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("preferredMode", 2) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.remove("preferredMode") })
+        expectControlError(ErrorCode.INVALID_MODE, mutate("hello_balanced") { it.put("preferredMode", "turbo") })
+        expectControlError(ErrorCode.INVALID_MODE, mutate("hello_balanced") { it.put("preferredMode", "") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("preferredMode", 2) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.remove("preferredMode") })
 
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", 0) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", -1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", 4294967296L) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", "305419896") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", 305419896.0) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.remove("sessionId") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", 0) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", -1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", 4294967296L) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", "305419896") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("sessionId", 305419896.0) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.remove("sessionId") })
 
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("deviceId", "bad id") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("deviceId", "x".repeat(65)) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.remove("deviceId") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("deviceName", "n".repeat(81)) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("deviceName", "") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("deviceId", "bad id") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("deviceId", "x".repeat(65)) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.remove("deviceId") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("deviceName", "n".repeat(81)) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_balanced") { it.put("deviceName", "") })
 
         // Largest legal unsigned 32-bit session id is accepted and preserved.
         val maxSession = mutate("hello_balanced") { it.put("sessionId", 4294967295L) }
@@ -281,17 +281,17 @@ class ControlCodecTest {
 
     @Test
     fun helloAckStrictValidation() {
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("protocolVersion", 2) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("sampleRate", 44100) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("channels", 1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("udpAudioPort", 0) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("udpAudioPort", 70000) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("mode", "turbo") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("format", "pcm24") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("protocolVersion", 2) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("sampleRate", 44100) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("channels", 1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("udpAudioPort", 0) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("udpAudioPort", 70000) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("mode", "turbo") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("format", "pcm24") })
         // Mode/format must agree: balanced is pcm16, music is float32.
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("format", "float32") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("sessionId", 0) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.remove("format") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("format", "float32") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.put("sessionId", 0) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("hello_ack_balanced") { it.remove("format") })
 
         val musicAck = mutate("hello_ack_balanced") {
             it.put("mode", "music")
@@ -318,11 +318,11 @@ class ControlCodecTest {
         assertNull(parsedEmpty.mode)
 
         // Missing/non-string requestId or mode is a structural error (badMessage).
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.remove("requestId") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.put("requestId", "") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.put("requestId", 1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.remove("mode") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.put("mode", 2) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.remove("requestId") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.put("requestId", "") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.put("requestId", 1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.remove("mode") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("set_mode_to_music") { it.put("mode", 2) })
 
         // Unknown fields are ignored for setMode.
         val withExtra = mutate("set_mode_to_music") { it.put("clientMode", "low") }
@@ -332,16 +332,16 @@ class ControlCodecTest {
 
     @Test
     fun modeChangedEnforcesOkAndErrorRules() {
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("error", "internalError") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("error", JSONObject.NULL) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_rejected") { it.remove("error") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_rejected") { it.put("error", "bogus") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("ok", "true") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("ok", 1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.remove("ok") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("mode", "turbo") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.remove("requestId") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("requestId", "") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("error", "internalError") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("error", JSONObject.NULL) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_rejected") { it.remove("error") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_rejected") { it.put("error", "bogus") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("ok", "true") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("ok", 1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.remove("ok") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("mode", "turbo") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.remove("requestId") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("mode_changed_ok") { it.put("requestId", "") })
 
         // All three allowed rejection errors parse.
         for (wire in listOf("invalidMode", "switchInProgress", "internalError")) {
@@ -355,36 +355,36 @@ class ControlCodecTest {
     @Test
     fun heartbeatAndStatsStrictValidation() {
         // heartbeat
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("seq", 0) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("seq", -1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("seq", "17") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("seq", 17.5) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.remove("seq") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("clientTimeMs", -1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("clientTimeMs", "now") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.remove("clientTimeMs") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("seq", 0) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("seq", -1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("seq", "17") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("seq", 17.5) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.remove("seq") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("clientTimeMs", -1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.put("clientTimeMs", "now") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("heartbeat") { it.remove("clientTimeMs") })
         val extraHeartbeat = mutate("heartbeat") { it.put("extra", 1) }
         val parsedHeartbeat = ControlCodec.parse(extraHeartbeat) as ControlMessage.Heartbeat
         assertEquals(17L, parsedHeartbeat.seq)
 
         // stats
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("playing", "true") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("playing", 1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.remove("playing") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("bufferMs", -0.1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("bufferMs", "312.5") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("latencyMs", -1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("jitterMs", -1.0) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("jitterMs", "2.4") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("packetsReceived", -1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("packetsReceived", 1.5) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("packetsLost", "4") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("packetsRecovered", -1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("nackRequests", 2.5) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("underruns", -1) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("mode", "turbo") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.remove("mode") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.remove("underruns") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("playing", "true") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("playing", 1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.remove("playing") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("bufferMs", -0.1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("bufferMs", "312.5") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("latencyMs", -1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("jitterMs", -1.0) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("jitterMs", "2.4") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("packetsReceived", -1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("packetsReceived", 1.5) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("packetsLost", "4") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("packetsRecovered", -1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("nackRequests", 2.5) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("underruns", -1) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.put("mode", "turbo") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.remove("mode") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("stats_music") { it.remove("underruns") })
 
         // Integer-valued JSON numbers are valid for the ms fields; unknown fields are ignored.
         val integerMs = mutate("stats_music") {
@@ -402,10 +402,10 @@ class ControlCodecTest {
 
     @Test
     fun byeAndErrorStrictValidation() {
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("bye") { it.put("reason", "") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("bye") { it.put("reason", "r".repeat(65)) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("bye") { it.put("reason", 7) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("bye") { it.put("reason", JSONObject.NULL) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("bye") { it.put("reason", "") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("bye") { it.put("reason", "r".repeat(65)) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("bye") { it.put("reason", 7) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("bye") { it.put("reason", JSONObject.NULL) })
 
         // `reason` is optional.
         val bareBye = mutate("bye") { it.remove("reason") }
@@ -416,13 +416,13 @@ class ControlCodecTest {
         assertEquals("userStopped", (ControlCodec.parse(extraBye) as ControlMessage.Bye).reason)
 
         // error
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("code", "nope") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.remove("code") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("message", "") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("message", "m".repeat(201)) })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.remove("message") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("requestId", "") })
-        assertControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("requestId", "r".repeat(65)) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("code", "nope") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.remove("code") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("message", "") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("message", "m".repeat(201)) })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.remove("message") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("requestId", "") })
+        expectControlError(ErrorCode.BAD_MESSAGE, mutate("error_busy") { it.put("requestId", "r".repeat(65)) })
 
         for (code in ErrorCode.entries) {
             val raw = mutate("error_busy") { it.put("code", code.wire) }
