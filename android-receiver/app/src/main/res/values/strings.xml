@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LAN-Speaker 接收端</string>
+
+    <!-- Header -->
+    <string name="hero_title">LAN-Speaker</string>
+    <string name="hero_subtitle">局域网无线音箱接收端</string>
+    <string name="cd_brand_icon">LAN-Speaker 图标</string>
+
+    <!-- Hero status card -->
+    <string name="label_local_ip">本机局域网 IP</string>
+    <string name="ip_unknown">未连接 Wi-Fi</string>
+    <string name="ports_format">发现 %1$d · 控制 %2$d · 音频 %3$d</string>
+    <string name="ports_initial">发现 47820 · 控制 47821 · 音频 47822</string>
+    <string name="badge_stopped">已停止</string>
+    <string name="badge_listening">监听中</string>
+    <string name="badge_streaming">已连接</string>
+    <string name="badge_playing">播放中</string>
+    <string name="badge_switching">切换模式</string>
+    <string name="badge_starting">启动中</string>
+    <string name="badge_stopping">停止中</string>
+    <string name="status_stopped">未开启监听</string>
+    <string name="status_starting">正在启动监听…</string>
+    <string name="status_stopping">正在停止监听…</string>
+    <string name="status_listening">正在监听，等待电脑连接</string>
+    <string name="status_switching">正在切换模式（目标：%1$s）…</string>
+    <string name="status_streaming">已连接：%1$s · 模式：%2$s</string>
+    <string name="status_streaming_playing">正在播放：%1$s · 模式：%2$s</string>
+    <string name="peer_unknown_short">电脑</string>
+
+    <!-- Controls -->
+    <string name="switch_listening">开启监听</string>
+    <string name="switch_listening_hint">开启后将在局域网内被发现，并等待电脑发送音频。</string>
+    <string name="label_mode">播放模式</string>
+    <string name="mode_low">低延迟</string>
+    <string name="mode_balanced">均衡</string>
+    <string name="mode_music">音乐</string>
+    <string name="mode_hint_low">5 ms 分包，延迟最低，适合游戏与视频同步。</string>
+    <string name="mode_hint_balanced">10 ms 分包，延迟与稳定性的均衡选择（推荐）。</string>
+    <string name="mode_hint_music">20 ms 分包，音质优先，支持丢包重传。</string>
+    <string name="mode_hint_switching">正在与电脑协商切换模式，请稍候…</string>
+    <string name="label_volume">本机音量</string>
+    <string name="volume_value">%1$d%%</string>
+    <string name="volume_value_initial">100%</string>
+    <string name="cd_volume_slider">本机音量</string>
+    <string name="button_disconnect">断开当前连接</string>
+    <string name="permission_note">通知权限未授予：监听与播放仍可正常进行，但通知栏不会显示状态和快捷操作。</string>
+    <string name="button_open_notification_settings">打开通知设置</string>
+
+    <!-- Diagnostics -->
+    <string name="label_diagnostics">实时诊断</string>
+    <string name="diag_playing">播放状态</string>
+    <string name="diag_peer">已连接电脑</string>
+    <string name="diag_latency">估算延迟</string>
+    <string name="diag_buffer">缓冲水位</string>
+    <string name="diag_jitter">到达抖动</string>
+    <string name="diag_packets_received">已接收包</string>
+    <string name="diag_packets_lost">丢包数</string>
+    <string name="diag_packets_recovered">重传恢复</string>
+    <string name="diag_nack_requests">NACK 请求</string>
+    <string name="diag_underruns">欠载次数</string>
+    <string name="value_playing">播放中</string>
+    <string name="value_prebuffering">预缓冲 / 重缓冲</string>
+    <string name="value_dash">—</string>
+    <string name="value_zero">0</string>
+    <string name="value_ms">%1$s ms</string>
+    <string name="value_peer">%1$s（%2$s）</string>
+    <string name="value_peer_unknown">未连接</string>
+
+    <!-- Footer -->
+    <string name="footer_note">提示：请保持前台服务运行，并在系统设置中关闭对本应用的电池优化，以减少熄屏后的音频中断；同一时间仅支持一台电脑连接。若无法被发现，请确认手机与电脑处于同一 Wi-Fi 子网并关闭 AP 隔离。</string>
+
+    <!-- Notification -->
+    <string name="notification_channel_name">播放与监听</string>
+    <string name="notification_channel_description">LAN-Speaker 前台播放服务的常驻通知</string>
+    <string name="notification_title">LAN-Speaker 接收端</string>
+    <string name="notification_starting">正在启动监听…</string>
+    <string name="notification_stopped">已停止监听</string>
+    <string name="notification_listening">监听中 · 等待电脑连接</string>
+    <string name="notification_mode">模式：%1$s</string>
+    <string name="notification_streaming_peer">已连接：%1$s</string>
+    <string name="notification_switching">正在切换模式…</string>
+    <string name="notification_playing_mode">%1$s · 正在播放</string>
+    <string name="notification_prebuffering_mode">%1$s · 预缓冲 / 等待音频</string>
+    <string name="notification_action_disconnect">断开连接</string>
+    <string name="notification_action_stop">停止监听</string>
+</resources>

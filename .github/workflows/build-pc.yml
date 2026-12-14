@@ -1,0 +1,66 @@
+name: Build PC Sender
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-pc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-pc:
+    name: Unit tests and win-x64 single-file exe (.NET 8)
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Show installed .NET SDKs
+        run: dotnet --list-sdks
+
+      - name: Run unit tests
+        run: dotnet test pc-sender/LAN-Speaker.sln -c Release
+
+      - name: Publish self-contained single-file win-x64 executable
+        run: dotnet publish pc-sender/LAN-Speaker/LAN-Speaker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o pc-sender/publish/win-x64
+
+      - name: Verify published executable exists
+        run: |
+          $exe = 'pc-sender/publish/win-x64/LAN-Speaker.exe'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+            throw "Publish output not found: $exe"
+          }
+          $item = Get-Item -LiteralPath $exe
+          if ($item.Length -le 0) {
+            throw "Publish output is empty: $exe"
+          }
+          Write-Host ("Found {0} ({1:N0} bytes)" -f $item.FullName, $item.Length)
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: LAN-Speaker-win-x64
+          path: pc-sender/publish/win-x64/LAN-Speaker.exe
+          if-no-files-found: error
+          retention-days: 14

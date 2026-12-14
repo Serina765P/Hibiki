@@ -1,0 +1,21 @@
+# Gradle / Android build output (the wrapper is intentionally not committed; CI supplies Gradle 8.9)
+.gradle/
+build/
+app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Local artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class

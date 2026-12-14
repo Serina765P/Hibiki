@@ -1,0 +1,43 @@
+# .NET / WPF
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.nupkg
+pc-sender/artifacts/
+pc-sender/publish/
+
+# Android / Gradle
+android-receiver/.gradle/
+android-receiver/build/
+android-receiver/**/build/
+android-receiver/local.properties
+android-receiver/.idea/
+android-receiver/*.iml
+android-receiver/**/*.iml
+android-receiver/captures/
+android-receiver/.cxx/
+android-receiver/app/release/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Local toolchains / caches (never commit SDKs)
+.dotnet/
+.tools/
+.tmp/
+
+# Python tooling caches
+__pycache__/
+*.pyc
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
