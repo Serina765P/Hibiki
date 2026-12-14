@@ -181,13 +181,12 @@ object JsonFields {
     /** Reads a JSON number (integer or floating point) and enforces a minimum. */
     fun requireDouble(obj: JSONObject, key: String, min: Double = 0.0): Double {
         val value = requirePresent(obj, key)
-        val result = when (value) {
-            is Int -> value.toDouble()
-            is Long -> value.toDouble()
-            is Double -> value
-            is Float -> value.toDouble()
-            else -> throw JsonValidationException("Field '$key' must be a number.")
-        }
+        // JSON-java (org.json) parses fractional literals as java.math.BigDecimal on the
+        // JVM, while the Android platform parser yields Double. Accept any Number so the
+        // golden `stats` vectors parse identically in both runtimes; integers stay strict
+        // in requireLong, so "1.0" is still rejected where an integer is required.
+        if (value !is Number) throw JsonValidationException("Field '$key' must be a number.")
+        val result = value.toDouble()
         if (result.isNaN() || result.isInfinite()) {
             throw JsonValidationException("Field '$key' must be finite.")
         }

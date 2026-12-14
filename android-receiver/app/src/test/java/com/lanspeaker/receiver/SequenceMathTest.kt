@@ -64,8 +64,11 @@ class SequenceMathTest {
         )
         assertEquals("minus-two", map.firstEntry().value)
         assertEquals("two", map.lastEntry().value)
-        assertEquals(0xFFFFFFFFL, map.floorKey(0L))
+        assertEquals(0L, map.floorKey(0L))
         assertEquals(0L, map.ceilingKey(0L))
-        assertEquals(0L, map.ceilingKey(0xFFFFFFFFL))
+        assertEquals(0xFFFFFFFFL, map.ceilingKey(0xFFFFFFFFL))
+        // Wrap-aware neighbours: the predecessor of 0 is 0xFFFFFFFF, its successor is 1.
+        assertEquals(0xFFFFFFFFL, map.lowerKey(0L))
+        assertEquals(0L, map.higherKey(0xFFFFFFFFL))
     }
 }

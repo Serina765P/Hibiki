@@ -140,7 +140,9 @@ object ControlCodec {
         val deviceId = requireDeviceId(obj)
         val deviceName = requireDeviceName(obj)
         val sessionId = JsonFields.requireLong(obj, "sessionId", 1L, Protocol.MAX_UINT32)
-        val preferred = JsonFields.requireString(obj, "preferredMode", 1, MAX_MODE_STRING)
+        // An empty or unknown preferredMode is a validly-typed but unsupported mode, which
+        // §7.3 requires to be reported as `error code:"invalidMode"` (not badMessage).
+        val preferred = JsonFields.requireString(obj, "preferredMode", 0, MAX_MODE_STRING)
         val mode = AudioMode.fromJson(preferred)
             ?: throw ControlException(ErrorCode.INVALID_MODE, "Invalid preferredMode '$preferred'.")
         return ControlMessage.Hello(

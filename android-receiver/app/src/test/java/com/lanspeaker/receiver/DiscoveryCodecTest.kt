@@ -121,7 +121,10 @@ class DiscoveryCodecTest {
         // protocolVersion must be the JSON integer 1 (not 2, not "1", not 1.0)
         assertNull(DiscoveryCodec.parseDiscover(mutate { it.put("protocolVersion", 2) }))
         assertNull(DiscoveryCodec.parseDiscover(mutate { it.put("protocolVersion", "1") }))
-        assertNull(DiscoveryCodec.parseDiscover(mutate { it.put("protocolVersion", 1.0) }))
+        // JSON-java normalises Double 1.0 back to `1` when re-serialising, so inject the
+        // fractional literal into the raw text instead of going through mutate().
+        val fractionalVersion = discoverLine.replace("\"protocolVersion\":1", "\"protocolVersion\":1.0")
+        assertNull(DiscoveryCodec.parseDiscover(fractionalVersion))
         assertNull(DiscoveryCodec.parseDiscover(mutate { it.remove("protocolVersion") }))
         // deviceId: required, 1..64, pattern [A-Za-z0-9._:-]+
         assertNull(DiscoveryCodec.parseDiscover(mutate { it.remove("deviceId") }))

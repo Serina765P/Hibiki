@@ -37,6 +37,12 @@ class ReceiverService : Service() {
     private val notificationLock = Any()
     private var lastNotificationKey: String? = null
 
+    /**
+     * Serializes runtime creation/teardown against [onDestroy] so a start that is binding
+     * sockets while the service is destroyed can never leak a runtime.
+     */
+    private val lifecycleLock = Any()
+
     @Volatile
     private var runtime: ReceiverRuntime? = null
 
@@ -118,13 +124,20 @@ class ReceiverService : Service() {
     }
 
     override fun onDestroy() {
-        destroyed = true
-        val rt = runtime
-        runtime = null
-        if (rt != null) {
-            runCatching { rt.close("shutdown") }
+        val rt = synchronized(lifecycleLock) {
+            destroyed = true
+            desiredListening = false
+            runtime.also { runtime = null }
         }
-        runCatching { lifecycleExecutor.shutdownNow() }
+        if (rt != null) {
+            // Never join socket/pipeline teardown on the main thread (protocol §7.1).
+            Thread({ runCatching { rt.close("shutdown") } }, "lanspeaker-destroy-close").apply {
+                isDaemon = true
+            }.start()
+        }
+        // Graceful shutdown: a queued handleStop()/handleStart() must finish its own
+        // cleanup instead of being interrupted half-way.
+        runCatching { lifecycleExecutor.shutdown() }
         if (isForeground) {
             runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
             isForeground = false
@@ -136,35 +149,43 @@ class ReceiverService : Service() {
     // ------------------------------------------------------------------ lifecycle tasks
 
     private fun handleStart() {
-        if (destroyed || !desiredListening) return
-        if (runtime != null) return
-        val newRuntime = try {
-            ReceiverRuntime(
-                context = applicationContext,
-                onStatus = ::onRuntimeStatus,
-                onPersistSelectedMode = { mode -> Prefs.setSelectedMode(applicationContext, mode) },
-            )
-        } catch (t: Throwable) {
-            desiredListening = false
-            publishStoppedStatus(errorMessage = "启动监听失败：${t.message ?: t.javaClass.simpleName}")
-            stopForegroundAndSelf()
-            return
-        }
-        runtime = newRuntime
-        try {
-            newRuntime.start()
-        } catch (t: Throwable) {
-            runtime = null
-            runCatching { newRuntime.close(null) }
-            desiredListening = false
-            publishStoppedStatus(errorMessage = "启动监听失败：${t.message ?: t.javaClass.simpleName}")
-            stopForegroundAndSelf()
+        synchronized(lifecycleLock) {
+            if (destroyed || !desiredListening) return
+            if (runtime != null) return
+            val newRuntime = try {
+                ReceiverRuntime(
+                    context = applicationContext,
+                    onStatus = ::onRuntimeStatus,
+                    onPersistSelectedMode = { mode -> Prefs.setSelectedMode(applicationContext, mode) },
+                )
+            } catch (t: Throwable) {
+                desiredListening = false
+                publishStoppedStatus(errorMessage = "启动监听失败：${t.message ?: t.javaClass.simpleName}")
+                stopForegroundAndSelf()
+                return
+            }
+            runtime = newRuntime
+            try {
+                newRuntime.start()
+            } catch (t: Throwable) {
+                runtime = null
+                runCatching { newRuntime.close(null) }
+                desiredListening = false
+                publishStoppedStatus(errorMessage = "启动监听失败：${t.message ?: t.javaClass.simpleName}")
+                stopForegroundAndSelf()
+                return
+            }
+            if (destroyed) {
+                // Defensive: onDestroy cannot interleave here (same lock), but a sticky
+                // restart could have raced the flag; never leave a started runtime behind.
+                runtime = null
+                runCatching { newRuntime.close(null) }
+            }
         }
     }
 
     private fun handleStop() {
-        val rt = runtime
-        runtime = null
+        val rt = synchronized(lifecycleLock) { runtime.also { runtime = null } }
         if (rt != null) {
             runCatching { rt.close("userStopped") }
         }
