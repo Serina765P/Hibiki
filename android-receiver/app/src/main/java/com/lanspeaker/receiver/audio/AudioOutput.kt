@@ -25,6 +25,11 @@ class AudioOutput(private val mode: AudioMode) {
     @Volatile
     private var closed: Boolean = false
 
+    /** Frames handed to AudioTrack since the last flush; paired with the playback head. */
+    private var framesWritten: Long = 0L
+
+    private val bytesPerFrame: Int = Protocol.CHANNELS * mode.format.bytesPerSample
+
     /** Creates and validates the AudioTrack. Returns false when the platform refuses it. */
     fun open(volume: Float): Boolean {
         if (closed) return false
@@ -41,8 +46,8 @@ class AudioOutput(private val mode: AudioMode) {
 
     private fun buildTrack(): AudioTrack {
         val encoding = when (mode.format) {
-            PcmFormat.PCM16 -> AudioTrack.ENCODING_PCM_16BIT
-            PcmFormat.FLOAT32 -> AudioTrack.ENCODING_PCM_FLOAT
+            PcmFormat.PCM16 -> AudioFormat.ENCODING_PCM_16BIT
+            PcmFormat.FLOAT32 -> AudioFormat.ENCODING_PCM_FLOAT
         }
         val minBufferBytes = AudioTrack.getMinBufferSize(
             Protocol.SAMPLE_RATE,
@@ -104,8 +109,18 @@ class AudioOutput(private val mode: AudioMode) {
                 t.pause()
             }
             t.flush()
+            // Flush discards queued audio: resynchronize the latency estimate.
+            framesWritten = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
         } catch (_: Throwable) {
             // A failed pause/flush is handled by the next write/play error path.
+        }
+    }
+
+    private fun bufferFrames(t: AudioTrack): Long {
+        return try {
+            t.bufferSizeInFrames.toLong().coerceAtLeast(0L)
+        } catch (_: Throwable) {
+            0L
         }
     }
 
@@ -118,14 +133,23 @@ class AudioOutput(private val mode: AudioMode) {
         }
     }
 
-    /** Estimated output latency reported by AudioTrack; 0 when not playing. */
+    /**
+     * Estimated output latency: frames written but not yet played, converted to ms.
+     *
+     * `AudioTrack.getLatency()` is not exposed by the public android.jar stubs used for
+     * compilation, so the queue depth between the write head and the playback head is
+     * measured instead. Both calls are public API since API 3 and the result is capped at
+     * the track's buffer size, which is what the platform latency can never exceed.
+     */
     fun latencyMs(): Int {
         val t = track ?: return 0
         return try {
-            if (t.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                t.latency.coerceAtLeast(0)
-            } else {
+            if (t.playState != AudioTrack.PLAYSTATE_PLAYING) {
                 0
+            } else {
+                val head = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                val queued = (framesWritten - head).coerceIn(0L, bufferFrames(t))
+                ((queued * 1000L) / Protocol.SAMPLE_RATE).toInt().coerceAtLeast(0)
             }
         } catch (_: Throwable) {
             0
@@ -152,6 +176,7 @@ class AudioOutput(private val mode: AudioMode) {
                 if (written <= 0) return false
                 offset += written
             }
+            framesWritten += (data.size / bytesPerFrame).toLong()
             true
         } catch (_: Throwable) {
             false
