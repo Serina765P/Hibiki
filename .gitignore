@@ -41,3 +41,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Locally downloaded CI artifacts (exe/apk)
+dist/
