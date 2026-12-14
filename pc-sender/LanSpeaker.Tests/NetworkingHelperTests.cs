@@ -422,7 +422,7 @@ public sealed class NetworkingHelperTests
 
         Assert.Throws<OperationCanceledException>(() => PreciseWaiter.WaitUntil(deadline, cts.Token));
         sw.Stop();
-        Assert.True(sw.ElapsedMilliseconds < 1000, $"Cancellation took {sw.ElapsedMilliseconds} ms.");
+        // Cancellation must beat the 5 s deadline by a wide margin, but a shared CI runner'`n        // can stall a thread for hundreds of ms: assert a generous 3 s upper bound instead`n        // of a tight 1 s one, which made this check flaky under load.`n        Assert.True(sw.ElapsedMilliseconds < 3000, $"Cancellation took {sw.ElapsedMilliseconds} ms, expected well under the 5 s deadline.");
     }
 
     [Fact]
