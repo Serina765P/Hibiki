@@ -168,7 +168,16 @@
         <ui:TitleBar
             Grid.Row="0"
             Title="Hibiki"
+            VerticalContentAlignment="Center"
             CloseWindowByDoubleClickOnIcon="True">
+            <ui:TitleBar.Resources>
+                <!-- Keep the caption buttons' hit area on the top edge of the window
+                     while the centered content band aligns their glyphs with the rest
+                     of the title bar. -->
+                <Style TargetType="{x:Type ui:TitleBarButton}" BasedOn="{StaticResource {x:Type ui:TitleBarButton}}">
+                    <Setter Property="Height" Value="48" />
+                </Style>
+            </ui:TitleBar.Resources>
             <ui:TitleBar.Icon>
                 <ui:ImageIcon Source="pack://application:,,,/Assets/app-icon.png" />
             </ui:TitleBar.Icon>
