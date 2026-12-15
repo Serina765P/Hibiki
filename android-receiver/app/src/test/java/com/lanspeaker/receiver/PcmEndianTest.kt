@@ -140,7 +140,7 @@ class PcmEndianTest {
         for (i in floats.indices) {
             assertTrue(
                 "float sample $i",
-                Float.floatToRawIntBits(wire.get(i)) == Float.floatToRawIntBits(floats[i]),
+                java.lang.Float.floatToRawIntBits(wire.get(i)) == java.lang.Float.floatToRawIntBits(floats[i]),
             )
         }
 
