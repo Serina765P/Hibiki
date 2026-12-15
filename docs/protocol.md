@@ -29,6 +29,8 @@
 | 统计上报周期 | `500 ms` | Android → PC，`stats` |
 | 模式切换超时 | `2000 ms` | 等待匹配 `requestId` 的 `modeChanged` |
 
+> **命名说明**：项目原名 LAN-Speaker，协议 v1 已冻结；所有线上 magic 保持历史值 `LAN-SPEAKER`、`LSPK`、`LSNK`，不随项目更名改变。
+
 **字节序（强制）**：所有 UDP 音频包和 NACK 包中的多字节整数、PCM 采样值一律使用 **Big-Endian（网络字节序）**。音频负载中的 PCM16 是有符号 16 位二进制补码大端；Float32 是 IEEE-754 binary32 大端。Android 写入 `AudioTrack` 前必须转换为主机字节序（Android 为小端），Windows 发送前必须从 WASAPI 的小端格式转换为大端。
 
 **JSON 编码**：发现与控制信令均为 UTF-8、无 BOM、紧凑单行 JSON。控制通道使用 **NDJSON（换行分隔）**：每条消息一行，以 `\n` 结尾；读取端兼容 `\r\n`。单行最大 `4096` 字节。数字必须为 JSON number，不得用字符串代替整数/布尔值。接收端必须忽略未知字段，但不得忽略缺失的必填字段。
@@ -227,7 +229,7 @@ Android 为 TCP 服务端，v1 同时只接受**一个**活动发送端。PC 连
 | `mode` | string | 是 | 统计对应的当前模式 |
 | `playing` | boolean | 是 | `AudioTrack` 当前是否处于播放状态（预缓冲/重缓冲期间为 `false`） |
 | `bufferMs` | number ≥ 0 | 是 | 当前 Jitter Buffer 中**尚未交给播放器**的音频时长（ms），不含 `AudioTrack` 内部缓冲与正在播放的包 |
-| `latencyMs` | number ≥ 0 | 是 | 接收端估算延迟 = `bufferMs` + 当前 `AudioTrack` 输出延迟（`AudioTrack.getLatency()`，未播放时为 0）。这是接收端排队延迟估算，不是经过时钟同步的网络单向延迟 |
+| `latencyMs` | number ≥ 0 | 是 | 接收端估算延迟 = `bufferMs` + 当前 `AudioTrack` 输出延迟估算（未播放时为 0）。输出延迟按“已写入帧数 − 播放头位置”对应的时长计算并限制在 track 缓冲内（公开 SDK 桩不暴露 `AudioTrack.getLatency()`）。这是接收端排队延迟估算，不是经过时钟同步的网络单向延迟 |
 | `jitterMs` | number ≥ 0 | 是 | 到达间隔抖动的平滑估算（ms） |
 | `packetsReceived` | integer ≥ 0 | 是 | 已接受进入缓冲的唯一合法音频包累计数（含重传恢复包和静音保活包；重复包与过旧包不计） |
 | `packetsLost` | integer ≥ 0 | 是 | 通过序列号空洞新发现的缺失包累计数（不包含首个有效包之前的序列、不包含溢出丢弃包） |
