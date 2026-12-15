@@ -237,7 +237,13 @@ class ControlConnection(
                     sessionId = message.sessionId,
                     mode = mode,
                 )
-                writeLine(ack)
+                val ackSent = writeLine(ack)
+                if (ackSent) {
+                    // A session that starts while the screen is already off must also pick up
+                    // the large-buffer Music mode (see ScreenModeCoordinator).
+                    runtime.onSessionEstablished()
+                }
+                ackSent
             }
             is ControlMessage.Error -> false
             else -> {

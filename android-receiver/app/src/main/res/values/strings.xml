@@ -46,6 +46,8 @@
     <string name="button_disconnect">断开当前连接</string>
     <string name="permission_note">通知权限未授予：监听与播放仍可正常进行，但通知栏不会显示状态和快捷操作。</string>
     <string name="button_open_notification_settings">打开通知设置</string>
+    <string name="auto_music_title">熄屏自动切换音乐模式</string>
+    <string name="auto_music_summary">锁屏时自动改用 320 ms 大缓冲的音乐模式，抵消息屏后 Wi-Fi 省电带来的轻微卡顿；亮屏后自动恢复原模式。</string>
 
     <!-- Diagnostics -->
     <string name="label_diagnostics">实时诊断</string>

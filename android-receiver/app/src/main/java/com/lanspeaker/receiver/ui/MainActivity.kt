@@ -96,6 +96,7 @@ class MainActivity : AppCompatActivity() {
         val initialVolumePercent = (Prefs.getVolume(this) * 100f).roundToInt().coerceIn(0, 100)
         binding.sliderVolume.value = initialVolumePercent.toFloat()
         updateVolumeLabel(initialVolumePercent)
+        binding.switchAutoMusicOnScreenOff.isChecked = Prefs.getAutoMusicOnScreenOff(this)
 
         setupListeners()
         render()
@@ -166,6 +167,12 @@ class MainActivity : AppCompatActivity() {
 
         binding.buttonNotificationSettings.setOnClickListener {
             openNotificationSettings()
+        }
+
+        binding.switchAutoMusicOnScreenOff.setOnCheckedChangeListener { _, isChecked ->
+            // The runtime reads the preference for every SCREEN_ON/SCREEN_OFF broadcast, so
+            // no service command is needed here.
+            Prefs.setAutoMusicOnScreenOff(this, isChecked)
         }
     }
 

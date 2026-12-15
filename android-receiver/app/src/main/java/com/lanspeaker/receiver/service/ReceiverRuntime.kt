@@ -1,9 +1,14 @@
 package com.lanspeaker.receiver.service
 
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.os.SystemClock
 import com.lanspeaker.receiver.audio.AudioPipeline
 import com.lanspeaker.receiver.audio.PipelineSnapshot
+import com.lanspeaker.receiver.audio.ScreenModeCoordinator
 import com.lanspeaker.receiver.protocol.AudioMode
 import com.lanspeaker.receiver.protocol.AudioPacket
 import com.lanspeaker.receiver.protocol.NackPacket
@@ -99,6 +104,29 @@ class ReceiverRuntime(
     private var statusThread: Thread? = null
 
     /**
+     * Switches to the large-buffer Music mode while the screen is off, because Android only
+     * honours WIFI_MODE_FULL_LOW_LATENCY with the screen on. See ScreenModeCoordinator.
+     */
+    private val autoScreenMode = ScreenModeCoordinator()
+
+    private var screenReceiverRegistered: Boolean = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val screenOn = when (intent?.action) {
+                Intent.ACTION_SCREEN_ON -> true
+                Intent.ACTION_SCREEN_OFF -> false
+                else -> return
+            }
+            // The switch itself stops the old AudioTrack pipeline, which can take a moment;
+            // never do that on the main thread inside a broadcast receiver.
+            Thread({ onScreenStateChanged(screenOn) }, "lanspeaker-screen-event").apply {
+                isDaemon = true
+            }.start()
+        }
+    }
+
+    /**
      * Binds all three LAN sockets and starts the listener threads. Throws
      * [SocketBindException] when a frozen port is unavailable; all partially acquired
      * resources are released before throwing.
@@ -139,8 +167,10 @@ class ReceiverRuntime(
                 discovery.start()
                 control.start()
                 newLocks.acquireMulticast()
+                registerScreenReceiver()
             } catch (e: Throwable) {
                 running.set(false)
+                unregisterScreenReceiver()
                 runCatching { controlRef?.close(sendBye = false, reason = null) }
                 runCatching { discoveryRef?.close() }
                 runCatching { receiverRef?.close() }
@@ -305,11 +335,119 @@ class ReceiverRuntime(
         }
         if (!ended) return
         pipeline?.stop()
+        // The automatic screen-off switch may have changed the persisted mode; put the
+        // user's own selection back when the session ends while it is still active.
+        val autoOriginal = autoScreenMode.onSessionEnded()
+        if (autoOriginal != null) {
+            selectedMode = autoOriginal
+            runCatching { onPersistSelectedMode(autoOriginal) }
+        }
         runCatching { locks?.releaseSessionLocks() }
         publishNow()
     }
 
     fun hasActiveSession(): Boolean = sessionActive
+
+    // ------------------------------------------------------------------ screen off / on
+
+    /**
+     * Called from the SCREEN_ON / SCREEN_OFF broadcasts (and from the control connection
+     * once a session is established) to switch to Music while locked and restore the
+     * user's mode afterwards.
+     */
+    fun onScreenStateChanged(screenOn: Boolean) {
+        if (!running.get()) return
+        if (screenOn) restoreModeAfterScreenOn() else maybeSwitchToMusic()
+    }
+
+    /** Called by the control connection once helloAck has been sent. */
+    fun onSessionEstablished() {
+        if (!running.get()) return
+        if (!isScreenOn()) {
+            maybeSwitchToMusic()
+        }
+    }
+
+    private fun isScreenOn(): Boolean {
+        val power = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return power?.isInteractive ?: true
+    }
+
+    private fun maybeSwitchToMusic() {
+        if (!sessionActive || !running.get()) return
+        if (!Prefs.getAutoMusicOnScreenOff(appContext)) return
+        if (isScreenOn()) return
+        if (modeSwitchPending) return
+        val current = synchronized(sessionLock) { session?.mode } ?: return
+        val target = autoScreenMode.onScreenOff(current, switchPending = false, enabled = true) ?: return
+        val server = controlServer
+        if (server == null || !server.requestModeSwitch(target)) {
+            autoScreenMode.cancelPending()
+            return
+        }
+        publishNow()
+    }
+
+    private fun restoreModeAfterScreenOn() {
+        if (!autoScreenMode.isActive) return
+        if (modeSwitchPending) {
+            // The automatic setMode is still being answered; retry once it settles.
+            scheduleScreenOnRestoreRetry()
+            return
+        }
+        val current = synchronized(sessionLock) { session?.mode }
+        if (current == null) {
+            autoScreenMode.onSessionEnded()
+            return
+        }
+        val restore = autoScreenMode.onScreenOn(current, switchPending = false) ?: return
+        controlServer?.requestModeSwitch(restore)
+        publishNow()
+    }
+
+    private var restoreRetryGeneration: Int = 0
+
+    @Synchronized
+    private fun scheduleScreenOnRestoreRetry() {
+        val generation = ++restoreRetryGeneration
+        Thread({
+            val deadline = SystemClock.elapsedRealtime() + SCREEN_RESTORE_RETRY_MS
+            var keepWaiting = true
+            while (keepWaiting && running.get() && generation == restoreRetryGeneration && isScreenOn() &&
+                modeSwitchPending && SystemClock.elapsedRealtime() < deadline
+            ) {
+                try {
+                    Thread.sleep(100L)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    keepWaiting = false
+                }
+            }
+            if (running.get() && generation == restoreRetryGeneration && isScreenOn() && !modeSwitchPending) {
+                restoreModeAfterScreenOn()
+            }
+        }, "lanspeaker-screen-restore").apply {
+            isDaemon = true
+        }.start()
+    }
+
+    private fun registerScreenReceiver() {
+        if (screenReceiverRegistered) return
+        runCatching {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }
+            appContext.registerReceiver(screenReceiver, filter)
+            screenReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterScreenReceiver() {
+        if (!screenReceiverRegistered) return
+        screenReceiverRegistered = false
+        runCatching { appContext.unregisterReceiver(screenReceiver) }
+    }
 
     /** Notification/UI disconnect action: graceful `bye` for the session, keep listening. */
     fun disconnectSession(): Boolean {
@@ -476,6 +614,7 @@ class ReceiverRuntime(
             if (closed) return
             closed = true
             running.set(false)
+            unregisterScreenReceiver()
             val status = statusThread
             if (status != null) {
                 status.interrupt()
@@ -502,5 +641,6 @@ class ReceiverRuntime(
 
     private companion object {
         const val STATUS_INTERVAL_MS: Long = 150L
+        const val SCREEN_RESTORE_RETRY_MS: Long = 3000L
     }
 }

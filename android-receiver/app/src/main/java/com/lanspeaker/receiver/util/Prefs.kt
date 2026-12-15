@@ -12,6 +12,7 @@ object Prefs {
     private const val KEY_VOLUME = "volume"
     private const val KEY_DEVICE_ID = "device_id"
     private const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
+    private const val KEY_AUTO_MUSIC_ON_SCREEN_OFF = "auto_music_on_screen_off"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -40,6 +41,19 @@ object Prefs {
 
     fun setNotificationPermissionRequested(context: Context) {
         prefs(context).edit().putBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, true).apply()
+    }
+
+    /**
+     * While the screen is off Android drops the Wi-Fi low-latency lock (see
+     * ScreenModeCoordinator), so the receiver switches to the large-buffer Music mode for
+     * the locked period. Enabled by default; the user can turn it off in the main screen.
+     */
+    fun getAutoMusicOnScreenOff(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_AUTO_MUSIC_ON_SCREEN_OFF, true)
+    }
+
+    fun setAutoMusicOnScreenOff(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_MUSIC_ON_SCREEN_OFF, enabled).apply()
     }
 
     /**
