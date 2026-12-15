@@ -2,6 +2,8 @@ package com.lanspeaker.receiver.audio
 
 import com.lanspeaker.receiver.protocol.AudioFormat
 import com.lanspeaker.receiver.protocol.AudioMode
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Converts LAN-Speaker wire payloads (big-endian PCM16 / IEEE-754 binary32) into the
@@ -66,6 +68,24 @@ object PcmEndian {
             AudioFormat.PCM16 -> swap16Copy(wirePayload)
             AudioFormat.FLOAT32 -> swap32Copy(wirePayload)
         }
+    }
+
+    /**
+     * Converts a big-endian FLOAT32 wire payload into native-order floats.
+     *
+     * `AudioTrack.write(byte[], ...)` unconditionally returns ERROR_INVALID_OPERATION for
+     * ENCODING_PCM_FLOAT tracks (AOSP AudioTrack.java checks the format), so float mode
+     * must be written through `AudioTrack.write(float[], ...)`. This is the wire -> native
+     * conversion for that path.
+     */
+    fun float32WireToNativeFloats(wirePayload: ByteArray): FloatArray {
+        require(wirePayload.size % 4 == 0) {
+            "FLOAT32 payload must be a multiple of 4 bytes, got ${wirePayload.size}"
+        }
+        val swapped = swap32Copy(wirePayload)
+        val out = FloatArray(swapped.size / 4)
+        ByteBuffer.wrap(swapped).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(out)
+        return out
     }
 
     /** All-zero payload of exactly one packet for the mode (silence / conceal output). */

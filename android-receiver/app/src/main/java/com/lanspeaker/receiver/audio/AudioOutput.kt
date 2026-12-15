@@ -3,6 +3,7 @@ package com.lanspeaker.receiver.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.util.Log
 import com.lanspeaker.receiver.protocol.AudioFormat as PcmFormat
 import com.lanspeaker.receiver.protocol.AudioMode
 import com.lanspeaker.receiver.protocol.Protocol
@@ -35,7 +36,8 @@ class AudioOutput(private val mode: AudioMode) {
         if (closed) return false
         val built = try {
             buildTrack()
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.w(TAG, "AudioTrack initialization failed for mode ${mode.jsonName}", e)
             null
         }
         if (built == null) return false
@@ -156,29 +158,67 @@ class AudioOutput(private val mode: AudioMode) {
         }
     }
 
-    /** Byte-swaps a big-endian wire payload and writes it to AudioTrack (blocking). */
+    /**
+     * Writes one wire payload to AudioTrack (blocking).
+     *
+     * PCM16 goes through `write(byte[])`; FLOAT32 must go through `write(float[])`
+     * because AudioTrack rejects byte-array writes on ENCODING_PCM_FLOAT tracks with
+     * ERROR_INVALID_OPERATION (the previous implementation hit exactly that and the
+     * music-mode track was rebuilt every 500 ms without ever playing).
+     */
     fun writePayload(wirePayload: ByteArray): Boolean {
-        val native = PcmEndian.toLittleEndianPayload(wirePayload, mode)
-        return writeRaw(native)
+        return when (mode.format) {
+            PcmFormat.FLOAT32 -> writeFloats(PcmEndian.float32WireToNativeFloats(wirePayload))
+            PcmFormat.PCM16 -> writeRaw(PcmEndian.swap16Copy(wirePayload))
+        }
     }
 
     /** Writes one packet of silence for concealment / keep-alive padding. */
     fun writeSilence(payloadBytes: Int): Boolean {
-        return writeRaw(ByteArray(payloadBytes))
+        return if (mode.format == PcmFormat.FLOAT32) {
+            writeFloats(FloatArray(payloadBytes / 4))
+        } else {
+            writeRaw(ByteArray(payloadBytes))
+        }
     }
 
     private fun writeRaw(data: ByteArray): Boolean {
-        val t = track ?: return false
+        val audioTrack = track ?: return false
         return try {
             var offset = 0
             while (offset < data.size) {
-                val written = t.write(data, offset, data.size - offset, AudioTrack.WRITE_BLOCKING)
-                if (written <= 0) return false
+                val written = audioTrack.write(data, offset, data.size - offset, AudioTrack.WRITE_BLOCKING)
+                if (written <= 0) {
+                    Log.w(TAG, "AudioTrack.write(byte[]) returned $written at offset $offset of ${data.size} (mode ${mode.jsonName})")
+                    return false
+                }
                 offset += written
             }
             framesWritten += (data.size / bytesPerFrame).toLong()
             true
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.w(TAG, "AudioTrack.write(byte[]) threw for mode ${mode.jsonName}", e)
+            false
+        }
+    }
+
+    /** Writes native-order float samples to an ENCODING_PCM_FLOAT track (blocking). */
+    private fun writeFloats(data: FloatArray): Boolean {
+        val audioTrack = track ?: return false
+        return try {
+            var offset = 0
+            while (offset < data.size) {
+                val written = audioTrack.write(data, offset, data.size - offset, AudioTrack.WRITE_BLOCKING)
+                if (written <= 0) {
+                    Log.w(TAG, "AudioTrack.write(float[]) returned $written at offset $offset of ${data.size} (mode ${mode.jsonName})")
+                    return false
+                }
+                offset += written
+            }
+            framesWritten += (data.size / Protocol.CHANNELS).toLong()
+            true
+        } catch (e: Throwable) {
+            Log.w(TAG, "AudioTrack.write(float[]) threw for mode ${mode.jsonName}", e)
             false
         }
     }
@@ -203,5 +243,9 @@ class AudioOutput(private val mode: AudioMode) {
     fun abort() {
         closed = true
         release()
+    }
+
+    private companion object {
+        const val TAG = "LanSpeakerAudioOut"
     }
 }

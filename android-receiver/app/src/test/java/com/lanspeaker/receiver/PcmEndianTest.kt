@@ -123,4 +123,31 @@ class PcmEndianTest {
             assertArrayEquals(silence, PcmEndian.toLittleEndianPayload(silence, mode))
         }
     }
+
+    @Test
+    fun float32WirePayloadConvertsToNativeFloatsForAudioTrack() {
+        val payload = hexToBytes(TestVectors.audioPacket("music_float32_stereo").getString("payloadHex"))
+        val floats = PcmEndian.float32WireToNativeFloats(payload)
+
+        assertEquals(payload.size / 4, floats.size)
+        assertEquals(0.0f, floats[0], 0.0f)
+        assertEquals(0.5f, floats[1], 0.0f)
+        assertEquals(0.5f, floats[2], 0.0f)
+        assertEquals(-1.0f, floats[3], 0.0f)
+
+        // Every sample must be bit-exact with the big-endian wire float.
+        val wire = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN).asFloatBuffer()
+        for (i in floats.indices) {
+            assertTrue(
+                "float sample $i",
+                Float.floatToRawIntBits(wire.get(i)) == Float.floatToRawIntBits(floats[i]),
+            )
+        }
+
+        // Silence stays silent after conversion and the input is not mutated.
+        val silence = ByteArray(AudioMode.MUSIC.payloadBytes)
+        assertTrue(PcmEndian.float32WireToNativeFloats(silence).all { it == 0.0f })
+        expectThrows<IllegalArgumentException> { PcmEndian.float32WireToNativeFloats(ByteArray(6)) }
+        assertEquals("000000000000003f", payload.copyOfRange(0, 8).toHex())
+    }
 }
