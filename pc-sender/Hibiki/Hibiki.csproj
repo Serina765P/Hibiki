@@ -12,7 +12,7 @@
     <RootNamespace>Hibiki</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>0.1.0</Version>
     <AssemblyTitle>Hibiki</AssemblyTitle>
     <Product>Hibiki</Product>
     <Company>Hibiki</Company>
