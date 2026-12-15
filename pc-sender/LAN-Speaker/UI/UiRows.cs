@@ -6,14 +6,14 @@ namespace LanSpeaker;
 
 internal static class UiBrushes
 {
-    public static readonly Brush Text = Create("#E6EDF7");
-    public static readonly Brush Muted = Create("#8FA3BF");
-    public static readonly Brush Subtle = Create("#6F86A6");
-    public static readonly Brush Accent = Create("#38BDF8");
-    public static readonly Brush Success = Create("#34D399");
-    public static readonly Brush Warning = Create("#FBBF24");
-    public static readonly Brush Error = Create("#F87171");
-    public static readonly Brush Info = Create("#93C5FD");
+    public static readonly Brush Text = Create("#172033");
+    public static readonly Brush Muted = Create("#5C6A80");
+    public static readonly Brush Subtle = Create("#66758B");
+    public static readonly Brush Accent = Create("#3B5BEF");
+    public static readonly Brush Success = Create("#0F8A63");
+    public static readonly Brush Warning = Create("#B56A0A");
+    public static readonly Brush Error = Create("#C63D34");
+    public static readonly Brush Info = Create("#3B5BEF");
 
     private static SolidColorBrush Create(string hex)
     {
@@ -29,18 +29,18 @@ public sealed class DeviceRow
 {
     private static readonly Brush AvailableDot = UiBrushes.Success;
     private static readonly Brush BusyDot = UiBrushes.Warning;
-    private static readonly Brush AvailableBadgeBackground = Freeze("#14382E");
-    private static readonly Brush AvailableBadgeForeground = Freeze("#6EE7B7");
-    private static readonly Brush BusyBadgeBackground = Freeze("#3B2B12");
-    private static readonly Brush BusyBadgeForeground = Freeze("#FCD34D");
+    private static readonly Brush AvailableBadgeBackground = Freeze("#E7F7F0");
+    private static readonly Brush AvailableBadgeForeground = Freeze("#0E7C58");
+    private static readonly Brush BusyBadgeBackground = Freeze("#FFF4E3");
+    private static readonly Brush BusyBadgeForeground = Freeze("#9A5A00");
 
     public DeviceRow(DiscoveredDevice device)
     {
         DeviceId = device.DeviceId;
         Name = device.DeviceName;
         IpAddress = device.IpAddressText;
-        StateText = device.IsStreaming ? "Busy" : "Available";
-        Subtitle = $"{device.IpAddressText}  ·  control {device.ControlPort} / audio {device.AudioPort}";
+        StateText = UiText.DeviceState(device.IsStreaming);
+        Subtitle = $"{device.IpAddressText}  ·  控制端口 {device.ControlPort} / 音频端口 {device.AudioPort}";
         StatusBrush = device.IsStreaming ? BusyDot : AvailableDot;
         BadgeBackground = device.IsStreaming ? BusyBadgeBackground : AvailableBadgeBackground;
         BadgeForeground = device.IsStreaming ? BusyBadgeForeground : AvailableBadgeForeground;
@@ -58,6 +58,8 @@ public sealed class DeviceRow
     public bool IsStreaming { get; }
 
     public string Signature => $"{DeviceId}|{Name}|{IpAddress}|{StateText}";
+
+    public override string ToString() => $"{Name}，{IpAddress}，{StateText}";
 
     private static Brush Freeze(string hex)
     {
@@ -101,7 +103,13 @@ public sealed class LogRow
             LogLevel.Error => UiBrushes.Error,
             _ => UiBrushes.Info,
         };
-        LevelText = entry.Level.ToString();
+        LevelText = entry.Level switch
+        {
+            LogLevel.Success => "成功",
+            LogLevel.Warning => "警告",
+            LogLevel.Error => "错误",
+            _ => "信息",
+        };
     }
 
     public string TimeText { get; }

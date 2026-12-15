@@ -69,7 +69,7 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
 ```
 ┌──────────────────────────── Windows 11 PC（pc-sender）────────────────────────────┐
 │  WPF 主窗口 / 托盘图标                                                             │
-│    ├─ 输出设备选择、设备发现列表（或手动输入 IP）、模式/增益/静音、诊断与事件日志   │
+│    ├─ 连接横幅、接收设备列表（或手动输入 IP）、播放模式、音量/静音、独立调试面板   │
 │    └─ 会话状态机：空闲 → 连接中 → 握手中 → 已连接 → 切换模式中 → 断开/错误         │
 │                                                                                    │
 │  系统正在播放的声音（WASAPI Loopback 捕获）                                        │
@@ -115,14 +115,15 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
 
 ### Windows 发送端（pc-sender）
 
+- **面向日常使用的简体中文界面**：WPF 主窗口采用 Windows 11 风格浅色界面（[WPF-UI](https://github.com/lepoco/wpfui) 4.3.0，MIT；原 LakeUI 仅面向 WinForms，无法直接用于本 WPF 工程），默认简体中文；主界面只保留连接横幅、接收设备、播放模式与声音控制，实时指标与底层日志收进独立的「调试面板」（标题栏按钮或 F12）。
 - **捕获系统声音**：通过 NAudio 的 WASAPI Loopback 捕获所选播放设备（默认选中 Windows 默认播放设备）的共享模式混音；支持常见混音格式（IEEE float 32/64 位、PCM 8/16/24/32 位），自动转换为 48 kHz 立体声（非 48 kHz 时用 WDL 重采样；单声道复制为双声道，多声道取前两声道）。
-- **三种发送模式**：`Low latency` / `Balanced` / `Music`。未连接时选择的是“下次连接的首选模式”；已连接时点击会向 Android 发起 `setMode` 热切换（等待对端确认，期间界面显示 `Switching to … - waiting for receiver...`）。
-- **设备发现与手动连接**：启动后每 2 s 广播 `discover`，在 `RECEIVER` 列表展示设备名、IP 与 `Available`/`Busy` 状态；也可手动输入 IPv4 地址或主机名（DNS 解析）后点击 `Connect`；双击列表中的设备可直接连接。
-- **可靠会话控制**：TCP NDJSON 握手、1 s 心跳、3 s 连接/握手超时、5 s 空闲超时、2 s 模式切换超时与 `bye` 优雅断开；错误与原因显示在底部状态栏和 `ACTIVITY` 日志中。
-- **音乐模式重传**：保留最近 600 ms 主音频包环形缓冲，响应 Android 的 NACK 并重传；`SENDER-LOCAL` 区域单独显示收到的 NACK 报文数与实际重传包数。
-- **静音保活**：没有音频输出、系统静音、`Mute` 打开或增益为 0 时，仍按节奏发送全零静音包（`SILENCE` 标志），避免接收端欠载与恢复播放时爆音。
-- **实时诊断**：`TELEMETRY` 显示发送码率、当前模式、接收端上报的缓冲/延迟/抖动/丢包/恢复/NACK/欠载，以及本端发送包、负载、NACK、重传、静音包计数。
-- **桌面集成**：托盘图标（`Show LAN-Speaker` / `Exit`，双击恢复窗口）；关闭窗口隐藏到托盘并继续发送；`Exit` 会先优雅断开连接再退出。
+- **三种发送模式**：界面显示为「低延迟」/「均衡」/「音乐」。未连接时选择的是“下次连接的首选模式”；已连接时点击会向 Android 发起 `setMode` 热切换（等待对端确认，期间界面提示“正在切换到…”并暂时禁用模式按钮）。
+- **设备发现与手动连接**：启动后每 2 s 广播 `discover`，在「接收设备」列表展示设备名、IP 与「可用」/「占用中」状态；也可手动输入 IPv4 地址或主机名（DNS 解析）后点击「连接设备」或按 Enter；双击列表中的设备可直接连接。
+- **可靠会话控制**：TCP NDJSON 握手、1 s 心跳、3 s 连接/握手超时、5 s 空闲超时、2 s 模式切换超时与 `bye` 优雅断开；主窗口底部状态栏显示中文状态或错误概述，详细原因与底层日志在调试面板中。
+- **音乐模式重传**：保留最近 600 ms 主音频包环形缓冲，响应 Android 的 NACK 并重传；调试面板的「发送端本地」区域单独显示收到的 NACK 报文数与实际重传包数。
+- **静音保活**：没有音频输出、系统静音、「静音」打开或增益为 0 时，仍按节奏发送全零静音包（`SILENCE` 标志），避免接收端欠载与恢复播放时爆音。
+- **独立调试面板**：显示发送码率、当前模式、接收端上报的缓冲/延迟/抖动/丢包/恢复/NACK/欠载，以及发送端本地包数、负载、NACK、重传、静音包计数和最近 400 条运行日志（可清空）。
+- **桌面集成**：中文托盘菜单「显示 LAN-Speaker」/「退出」（双击恢复窗口）；关闭窗口隐藏到托盘并继续发送；「退出」会先优雅断开连接再退出。
 - **单文件分发**：CI 发布 win-x64 自包含（self-contained）单文件 `LAN-Speaker.exe`，目标机器无需安装 .NET 运行时。
 
 ### Android 接收端（android-receiver）
@@ -334,51 +335,58 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 
 ### 8.3 界面与操作
 
-主窗口标题为 **LAN-Speaker**，顶部副标题为 `Windows 11 sender · Protocol v1 · WASAPI loopback → stereo 48 kHz`。右上角状态胶囊随会话阶段显示 `Not connected`、`Connecting...`、`Handshaking...`、`Connected`、`Switching mode...`；底部状态栏显示当前状态或红色错误信息；页脚显示 `Protocol v1 · TCP 47821 · UDP 47822`。界面从上到下分为 5 个区域：
+主窗口为 Windows 11 风格浅色界面（WPF-UI 4.3.0），默认简体中文；标题栏左侧为应用图标与 **LAN-Speaker**，右侧是「调试面板」按钮和窗口控制按钮。内容区由顶部连接横幅、左侧「接收设备」、右侧「播放模式」与「声音」、底部状态栏组成；窗口较矮时右侧模式/声音区域可纵向滚动。实时遥测和事件日志已移到独立的调试面板，主窗口不再展示调试信息。
 
-**RECEIVER（接收端）**
+**顶部连接横幅**
 
-- 显示发现数量（`0 found` / `N found`）。列表每行显示设备名、`Available`（可连接）或 `Busy`（已有发送端）徽标，以及 `IP · control 47821 / audio 47822` 副标题。
-- 没有发现设备时显示 `Searching for receivers on the local network...`；发现不可用时显示 `Discovery is unavailable. Enter the receiver's IP address and connect manually.`。
-- **单击**设备行会将其 IP 填入目标地址框；**双击**设备行会立即发起连接。
-- 也可在目标地址框（占位符 `192.168.1.50`）直接输入 IPv4 地址或主机名，再点击 `Connect`。连接中、握手中、已连接、切换模式期间，目标地址框与设备列表被锁定；按钮文字变为 `Connecting...` / `Handshaking...`，`Disconnect` 在活动会话时可用。
+- 左侧状态胶囊随会话阶段显示「未连接」「正在连接」「正在握手」「已连接」「正在切换」「连接异常」；大标题和副标题同步提示当前动作或已连接的接收端名称、IP 与模式。
+- 右侧主按钮：未连接时为「连接设备」（需先选中接收设备或输入地址）；只要连接尝试已经开始（包括会话阶段尚未切换前的地址解析和捕获启动），均立即显示为「取消连接」；已连接或正在切换时为「断开连接」。取消/断开进行中按钮会禁用并显示「正在取消…」/「正在断开…」。
+- 点击「连接设备」会解析目标、启动所选播放设备的回环捕获，再进行 TCP 连接与握手；点击「取消连接」或「断开连接」会优雅结束会话。
 
-**AUDIO OUTPUT（音频输出/捕获）**
+**接收设备**
 
-- 下拉框列出当前活动的 WASAPI 播放设备（默认选中 Windows 默认播放设备）；`Refresh` 重新枚举设备（活动会话期间不可用）；连接中切换设备会重启捕获。
-- 状态行：未连接时显示 `Capture idle`；连接后显示 `Capturing: <设备名> (<格式>)`；捕获失败/中断时显示错误提示（此时仍发送静音保活包）。
-- `Gain` 滑块范围 0–200%（默认 100%）：`0–200% applied before encoding · 0% = silence keepalive`；`Mute` 开关打开时发送零 PCM 并带 `SILENCE` 标志。
+- 列出已发现的 Android 接收端：设备名、IP 与「可用」（可连接）或「占用中」（已有发送端）徽标；标题右侧显示发现数量。
+- **单击**设备行会将其 IP 填入下方输入框；**双击**设备行会立即发起连接。连接期间（连接中/握手中/已连接/切换中）设备列表与输入框被锁定。
+- 没有发现设备时显示“正在搜索同一局域网内的接收端…”，并提示确认手机与电脑连接同一个 Wi-Fi、且已开启接收端；自动发现不可用时显示“自动发现不可用”，此时可在下方输入框手动填写 IP 地址或主机名（IPv4 或主机名均可，按 Enter 或点击「连接设备」发起连接）。
+- 找不到设备时，卡片底部会提示检查同一 Wi-Fi 与接收端状态。
 
-**MODE（模式）**
+**播放模式**
 
-- 三个单选项：`Low latency`（5 ms · 240 帧；PCM16 · 1.54 Mbps；20 ms 接收缓冲）、`Balanced`（10 ms · 480 帧；60 ms 接收缓冲）、`Music`（20 ms · 960 帧；FLOAT32 · 3.07 Mbps；320 ms 缓冲 · NACK）。
-- 未连接时提示 `Preferred for next connection: <模式> · <N> ms packets`，选择作为下次连接的首选模式；已连接时提示 `Current mode: <模式> · <N> ms packets`，点击会热切换当前会话；切换期间提示 `Switching to <模式> - waiting for receiver...`，模式按钮暂时禁用。连接中/握手中不可更改模式。
+- 三张模式卡片：低延迟（游戏、视频，约 20 ms 缓冲）、均衡（日常使用，约 60 ms 缓冲，带「推荐」标记）、音乐（音乐欣赏，约 320 ms 缓冲）。卡片只保留用途与缓冲提示，分包时长、PCM16/Float32 与码率等参数在调试面板中查看。
+- 未连接时右上角提示“连接后将使用此模式”，选择作为下次连接的首选模式；已连接时提示“当前：<模式>模式 · 可随时切换”，点击会热切换当前会话；切换期间提示“正在切换到<模式>…”，模式按钮暂时禁用。连接中/握手中不可更改模式。
 
-**TELEMETRY（遥测）**
+**声音**
 
-- `SEND BITRATE`：当前发送码率（未连接显示 `—`）；`CURRENT MODE`：当前模式与分包时长。
-- `RECEIVER BUFFER`、`RECEIVER LATENCY`、`PLAYING STATE`（`Playing` / `Prebuffering` / `—`）。
-- `RECEIVER-REPORTED (ANDROID STATS)`：`PACKETS RECEIVED`、`PACKETS LOST`、`PACKETS RECOVERED`、`NACK REQUESTS`、`UNDERRUNS`、`JITTER`，以及 `mode <模式> · updated <时间>`（模式不匹配会标注 `(stale)`；无数据时显示 `no stats yet`）。
-- `SENDER-LOCAL (NACK / RETRANSMIT)`：`PACKETS SENT`、`PAYLOAD SENT`、`NACK DATAGRAMS RX`、`RETRANSMITTED`、`SILENCE PACKETS`（未连接时显示 `waiting for a session`）。
+- “播放设备”下拉框列出当前活动的 WASAPI 播放设备（默认选中 Windows 默认播放设备，并标注“（系统默认）”）；右侧刷新按钮重新枚举设备（活动会话期间不可用）；连接中切换设备会重启捕获。
+- 捕获状态行：未连接时显示“未开始捕获，连接后自动启动”；连接后显示“正在捕获：<设备名>”；捕获失败/中断时显示“无法捕获电脑声音，请检查播放设备”（此时仍发送静音保活包）；音频设备枚举失败时显示“无法读取播放设备”。底层错误原文保存在调试面板与提示中。
+- 「音量增益」滑块范围 0–200%（默认 100%）；「静音」开关打开时发送零 PCM 并带 `SILENCE` 标志。0% 与静音都会发送静音保活包，取消后立即恢复。
 
-**ACTIVITY（事件日志）**
+**底部状态栏**
 
-- 带时间戳、级别着色的日志，记录发现、设备选择、连接/握手、模式切换、捕获异常、NACK/断开等事件；`Clear` 清空当前显示。
+- 左侧显示当前阶段的中文状态提示或错误概述；右侧提示“关闭窗口后会在后台继续发送”。出现连接/操作异常时，主界面只给出一句中文概述，完整原因保存在调试面板的运行日志与「当前状态」中。
+
+**调试面板（可选）**
+
+- 点击标题栏「调试面板」按钮或按 **F12** 打开；独立窗口、每 150 ms 刷新，关闭主窗口时会一并关闭。标题下方显示中文阶段概述（异常时悬停可查看底层原文），同时列出：
+  - **顶部指标**：发送码率、当前模式、接收端缓冲、接收端延迟、播放状态（播放中/预缓冲/—）。
+  - **接收端上报**：已接收数据包、丢失数据包、重传恢复、NACK 请求、欠载次数、到达抖动，以及数据新鲜度与模式是否匹配（无数据时显示“尚无数据”）。
+  - **发送端本地**：已发送数据包、已发送负载、收到 NACK、实际重传、静音保活包，以及当前本地发送状态（未连接时显示“等待开始会话”）。
+  - **运行日志**：带时间戳、级别着色的最近 400 条底层事件（英文原文），覆盖发现、设备选择、连接/握手、模式切换、捕获异常、NACK/断开等；点击「清空」清空当前收集的日志。
 
 ### 8.4 托盘与退出
 
-- 点击窗口关闭按钮（X）**不会退出**：窗口隐藏并从任务栏移除，正在进行的发送/捕获继续在后台运行；首次隐藏时托盘气泡提示 `LAN-Speaker is still running`（`Audio streaming continues in the background. Double-click the tray icon to reopen.`）。
-- 托盘图标：双击或右键菜单 `Show LAN-Speaker` 恢复窗口；右键 `Exit` 才会真正退出。
-- 选择 `Exit` 时，若当前已连接，会先发送 `bye`（`reason: "shutdown"`）、停止捕获并释放会话，然后退出进程；Android 端随之回到监听状态。
-- 普通“最小化”只是最小化到任务栏，不会隐藏到托盘。只想停止发送而不退出程序，请点击界面上的 `Disconnect`。
+- 点击窗口关闭按钮（X）**不会退出**：窗口（以及已打开的调试面板）隐藏/关闭并从任务栏移除，正在进行的发送/捕获继续在后台运行；首次隐藏时托盘气泡提示“LAN-Speaker 仍在运行”（“声音发送会在后台继续。双击托盘图标可重新打开窗口。”）。
+- 托盘图标：双击或右键菜单「显示 LAN-Speaker」恢复窗口；右键「退出」才会真正退出。
+- 选择「退出」时，若当前已连接，会先发送 `bye`（`reason: "shutdown"`）、停止捕获并释放会话，然后退出进程；Android 端随之回到监听状态。
+- 普通“最小化”只是最小化到任务栏，不会隐藏到托盘。只想停止发送而不退出程序，请点击主按钮「断开连接」（连接中显示为「取消连接」）。
 
 ### 8.5 发送端行为与限制
 
 - **捕获的是“共享模式回环”**：捕获所选播放设备的 WASAPI Loopback 混音；通过该设备播放的应用声音（浏览器、播放器、游戏等）都会被捕获。受 DRM 保护的内容、使用 WASAPI 独占模式输出的应用可能无法被捕获（表现为静音或无声）。
-- **捕获在连接时启动**：未连接时显示 `Capture idle`；点击 `Connect` 后先解析目标、启动所选设备的回环捕获，再进行 TCP 连接与握手。捕获启动失败**不会**阻止连接：会记录警告并继续发送静音保活包（日志：`Audio capture is unavailable; the audio stream will carry silence keepalive packets until capture can start.`）；若捕获中途停止（设备被拔出/禁用等），也会继续发送静音保活包并在 `AUDIO OUTPUT` 显示错误。此时可重新选择音频设备（连接中切换设备会重启捕获）或断开重连。
-- **增益与静音**：增益（0–200%）在编码前作用于采样；`Mute` 或增益为 0 时仍按节奏发送零采样静音包（`SILENCE`），Android 端不会因此欠载，取消静音后立即恢复。
+- **捕获在连接时启动**：未连接时「声音」卡片显示“未开始捕获，连接后自动启动”；点击「连接设备」后先解析目标、启动所选设备的回环捕获，再进行 TCP 连接与握手。捕获启动失败**不会**阻止连接：会记录警告并继续发送静音保活包（调试面板日志：`Audio capture is unavailable; the audio stream will carry silence keepalive packets until capture can start.`）；若捕获中途停止（设备被拔出/禁用等），也会继续发送静音保活包并在「声音」卡片显示“无法捕获电脑声音，请检查播放设备”。此时可重新选择播放设备（连接中切换设备会重启捕获）、点击刷新按钮，或断开重连。
+- **增益与静音**：增益（0–200%）在编码前作用于采样；「静音」或增益为 0 时仍按节奏发送零采样静音包（`SILENCE`），Android 端不会因此欠载，取消静音后立即恢复。
 - **模式选择时机**：未连接时选择的是下次连接的首选模式；连接中/握手中/切换中不可更改；已连接时点击会热切换（等 Android 确认；被拒绝时保留旧模式并继续旧序列）。
-- **错误反馈**：连接失败、目标无效、握手超时、对端 `busy`、模式切换超时等会显示在底部状态栏（红色）并记录到 `ACTIVITY` 日志；只有未预期的 UI 异常才会弹出警告对话框。
+- **错误反馈**：连接失败、目标无效、握手超时、对端 `busy`、模式切换超时等会在主窗口底部状态栏显示中文概述（连接横幅状态胶囊显示“连接异常”），同时把底层原因写入调试面板的运行日志与「当前状态」；只有未预期的 UI 异常才会弹出警告对话框。
 - **发现**：程序启动后持续在后台广播 `discover`（不依赖是否连接）；发现不可用时仍可手动输入 IPv4 或主机名连接。手动输入支持 IPv4 字面量或主机名（通过系统 DNS 解析为 IPv4）。
 - **持久化**：PC 端只持久化稳定的设备 ID（`%LOCALAPPDATA%\LAN-Speaker\device-id`）与机器名；模式、增益、静音、目标地址不跨进程保存（每次启动默认为 Balanced、100%、未静音）。
 
@@ -406,7 +414,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 1. 打开应用，顶部显示 `LAN-Speaker` 与“局域网无线音箱接收端”；卡片显示 `本机局域网 IP`（Wi-Fi 未连接时显示 `未连接 Wi-Fi`）和固定端口 `发现 47820 · 控制 47821 · 音频 47822`，状态徽标为 `已停止`。
 2. 首次点击 `开启监听` 时会请求通知权限（Android 13+）；允许或拒绝均可继续。
 3. 在 `播放模式` 中选择模式（停止/监听状态下选择会保存为下次会话模式；默认 `均衡`），可用 `本机音量` 滑块设置 0–100%（默认 100%）。
-   > 注意：协议规定握手时的初始模式由 PC 的 `hello.preferredMode` 决定。Android 会应用该模式并保存为当前选择，因此 **PC 端 `MODE` 的选择会覆盖手机上的预选模式**；连接建立后可在任意一端再热切换。
+   > 注意：协议规定握手时的初始模式由 PC 的 `hello.preferredMode` 决定。Android 会应用该模式并保存为当前选择，因此 **PC 端「播放模式」的选择会覆盖手机上的预选模式**；连接建立后可在任意一端再热切换。
 4. 打开 `开启监听` 开关：状态依次变为 `启动中` → `监听中`（`正在监听，等待电脑连接`），通知栏出现常驻通知 `LAN-Speaker 接收端`。服务绑定 UDP 47820、TCP 47821、UDP 47822 并开始应答发现。
 5. PC 连接后，状态变为 `已连接` 或 `播放中`（`已连接：<电脑名> · 模式：<模式>` / `正在播放：<电脑名> · 模式：<模式>`），`断开当前连接` 按钮出现，诊断区开始更新。
 6. 停止方式：
@@ -421,7 +429,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 - **实时诊断卡片**：`播放状态`（`播放中` / `预缓冲 / 重缓冲`）、`已连接电脑`（`名称（IP）`）、`估算延迟`、`缓冲水位`、`到达抖动`（单位 ms，保留 1 位小数）、`已接收包`、`丢包数`、`重传恢复`、`NACK 请求`、`欠载次数`；未连接时显示 `—` 或 `0`，界面每 200 ms 刷新一次。
 - **通知栏**：标题 `LAN-Speaker 接收端`；内容随状态显示 `正在启动监听…`、`监听中 · 等待电脑连接`、`已连接：<电脑名>`，副标题显示 `模式：<模式>`、`<模式> · 正在播放`、`<模式> · 预缓冲 / 等待音频`、`正在切换模式…` 或错误摘要；通知为常驻（`ongoing`，不可滑动清除），操作按钮为 `断开连接` 与 `停止监听`，点击通知回到应用。Android 13+ 未授予通知权限时系统不显示该通知，但服务仍运行。
 - **模式切换**：已连接时点选其他模式会向 PC 发起热切换；界面显示 `正在切换模式（目标：<模式>）…`、模式按钮暂时禁用、通知副标题为 `正在切换模式…`；成功后按新模式播放。若 PC 拒绝，则恢复原模式；若 2 s 超时，则发送 `bye(reason:"modeSwitchTimeout")` 断开并回到监听状态。PC 端发起切换时，Android 自动应用并刷新界面。
-- **设备标识**：Android 在发现与握手中广播的设备名取自系统设备名（取不到时用设备型号 `Build.MODEL`），PC 端 `RECEIVER` 列表即显示该名称；Android 界面的 `已连接电脑` 则显示 PC 的 `deviceName`（Windows 机器名）。PC 的稳定 `deviceId` 持久化在 `%LOCALAPPDATA%\LAN-Speaker\device-id`，Android 的稳定 `deviceId` 持久化在 SharedPreferences（`android-` + 16 位十六进制）。
+- **设备标识**：Android 在发现与握手中广播的设备名取自系统设备名（取不到时用设备型号 `Build.MODEL`），PC 端「接收设备」列表即显示该名称；Android 界面的 `已连接电脑` 则显示 PC 的 `deviceName`（Windows 机器名）。PC 的稳定 `deviceId` 持久化在 `%LOCALAPPDATA%\LAN-Speaker\device-id`，Android 的稳定 `deviceId` 持久化在 SharedPreferences（`android-` + 16 位十六进制）。
 
 ### 9.5 Android 端注意事项
 
@@ -446,11 +454,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 2. **放行防火墙**（首次）：在 PC 上运行 [scripts/allow-firewall.ps1](scripts/allow-firewall.ps1)（见 [§8.2](#82-放行-windows-防火墙)）。
 3. **启动 Android 接收服务**：打开应用，授予通知权限，点击启动按钮；确认通知栏出现前台服务通知、界面状态为“正在监听/等待连接”，并记下界面显示的 **IP 地址**（应形如 `192.168.x.x`）。若状态显示错误，先看通知/界面提示（端口占用、权限不足等）。
 4. **启动 PC 发送端**：运行 `LAN-Speaker.exe`，确认输出设备选择正确（默认是 Windows 当前默认播放设备），播放一段声音测试。
-5. **发现或手动填写目标**：等待 2–3 秒，PC 的 `RECEIVER` 列表会出现设备（`Available` 或 `Busy`）；若列表为空或不可用，在目标地址框填写 Android 界面显示的 IP（单击设备行可填入 IP，双击可直接连接）。
-6. **选择模式并连接**：在 PC 的 `MODE` 区选择 `Low latency`/`Balanced`/`Music`（未连接时作为 `hello.preferredMode` 发送），点击 `Connect`。PC 状态胶囊应依次变为 `Connecting...` → `Handshaking...` → `Connected`；Android 状态徽标应变为 `已连接`/`播放中`，初始模式即 PC 选择的模式（Android 预选模式会被握手覆盖）。
+5. **发现或手动填写目标**：等待 2–3 秒，PC 的「接收设备」列表会出现设备（「可用」或「占用中」）；若列表为空或自动发现不可用，在下方输入框填写 Android 界面显示的 IP（单击设备行可填入 IP，双击可直接连接）。
+6. **选择模式并连接**：在 PC 的「播放模式」区选择「低延迟」/「均衡」/「音乐」（未连接时作为 `hello.preferredMode` 发送），点击「连接设备」。PC 顶部状态胶囊应依次变为「正在连接」→「正在握手」→「已连接」；Android 状态徽标应变为 `已连接`/`播放中`，初始模式即 PC 选择的模式（Android 预选模式会被握手覆盖）。
 7. **验证声音与指标**：在 PC 上播放音乐/视频，Android 扬声器应出声；查看两端诊断：`playing=true`、`bufferMs` 落在该模式目标范围内、`underruns=0`、`packetsLost`/`packetsRecovered` 较小。
-8. **运行中调整**：可在 PC 或 Android 端切换模式（会短暂停顿、序列与统计重置，TCP 连接保持）；可在 PC 端调整 `Gain`（0–200%）/ `Mute`；Android 端可用 `本机音量` 滑块或系统媒体音量键调音量。
-9. **结束**：在 PC 点击 `Disconnect`（发送 `bye(reason:"userStopped")`）；或在 Android 点击 `断开当前连接` / 通知栏 `断开连接`（保持监听）或关闭 `开启监听` / 通知栏 `停止监听`（停止服务）。双方应回到空闲/监听状态。若 Android 服务被强制停止或进程被杀，PC 会在 5 s 空闲超时后回到空闲；从最近任务划掉 Android 应用不一定停止服务（`stopWithTask="false"`）。
+8. **运行中调整**：可在 PC 或 Android 端切换模式（会短暂停顿、序列与统计重置，TCP 连接保持）；可在 PC 端调整「音量增益」（0–200%）与「静音」；Android 端可用 `本机音量` 滑块或系统媒体音量键调音量。
+9. **结束**：在 PC 点击「断开连接」（发送 `bye(reason:"userStopped")`）；或在 Android 点击 `断开当前连接` / 通知栏 `断开连接`（保持监听）或关闭 `开启监听` / 通知栏 `停止监听`（停止服务）。双方应回到空闲/监听状态。若 Android 服务被强制停止或进程被杀，PC 会在 5 s 空闲超时后回到空闲；从最近任务划掉 Android 应用不一定停止服务（`stopWithTask="false"`）。
 
 **模式选择建议**（详见 [§4](#4-三种模式对比)）：
 
@@ -464,7 +472,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 
 ### 11.1 状态与错误
 
-PC 端状态胶囊：`Not connected` → `Connecting...` → `Handshaking...` → `Connected` → `Switching mode...` → 断开/`Not connected`；任一环节失败都会在底部状态栏与 `ACTIVITY` 日志显示可读原因并回到空闲，不留下半开套接字。Android 界面状态徽标对应关系：`已停止`（未监听）、`启动中`、`监听中`（`listening`）、`已连接`/`播放中`（`streaming`）、`切换模式`、`停止中`。
+PC 端顶部状态胶囊：`未连接` → `正在连接` → `正在握手` → `已连接` → `正在切换` → 断开/`未连接`；任一环节失败都会在底部状态栏显示中文概述，并在调试面板的「当前状态」与运行日志中保留底层原因，然后回到空闲，不留下半开套接字。Android 界面状态徽标对应关系：`已停止`（未监听）、`启动中`、`监听中`（`listening`）、`已连接`/`播放中`（`streaming`）、`切换模式`、`停止中`。
 
 Android 服务状态：
 
@@ -643,17 +651,18 @@ LAN-Speaker/
 ├── pc-sender/
 │   ├── LAN-Speaker.sln          # 解决方案：应用 + 测试
 │   ├── LAN-Speaker/             # WPF 发送端（net8.0-windows，WinExe，AssemblyName=LAN-Speaker）
-│   │   ├── LAN-Speaker.csproj
+│   │   ├── LAN-Speaker.csproj    # net8.0-windows WPF；引用 NAudio 与 WPF-UI 4.3.0
 │   │   ├── App.xaml / App.xaml.cs
-│   │   ├── MainWindow.xaml / MainWindow.xaml.cs
+│   │   ├── MainWindow.xaml / MainWindow.xaml.cs           # 简体中文主界面（连接、模式、声音）
+│   │   ├── DiagnosticsWindow.xaml / DiagnosticsWindow.xaml.cs # 调试面板（实时指标与运行日志）
 │   │   ├── SessionController.cs # 连接/模式/增益/设备/捕获与会话编排
 │   │   ├── app.manifest         # asInvoker、PerMonitorV2 DPI、Win10/11 兼容声明
-│   │   ├── Assets/app.ico
+│   │   ├── Assets/              # app.ico（窗口/托盘图标）与 app-icon.png（标题栏/横幅图标）
 │   │   ├── Protocol/            # 常量、模式表、音频/NACK 编解码、控制/发现 JSON、Packetizer、发送序号
 │   │   ├── Audio/               # WASAPI loopback 捕获、格式转换、WDL 重采样、采样队列
 │   │   ├── Core/                # 发送游标、发包节奏、码率统计、设备标识、日志与模型
 │   │   ├── Net/                 # 发现广播/应答、设备注册表、TCP 控制状态机、UDP 音频发送、重传环、NDJSON
-│   │   └── UI/                  # 托盘图标管理、设备/日志行模型
+│   │   └── UI/                  # 托盘图标管理、中文文案/单位格式（UiText）、设备/日志行模型
 │   └── LanSpeaker.Tests/        # xUnit 测试；通过 csproj 链接读取 docs/test-vectors.json
 │       ├── LanSpeaker.Tests.csproj
 │       ├── TestVectors.cs
@@ -821,7 +830,7 @@ python tools/generate_test_vectors.py
 | `discoveryMessages`（3 条） | `discover` / `announce`（listening、streaming）字段与紧凑单行 JSON | `DiscoveryMessageTests` | `DiscoveryCodecTest` |
 | `controlMessages`（9 条） | 9 类控制消息解析、字段校验、重建与严格错误处理 | `ControlMessageTests` | `ControlCodecTest` |
 
-### 16.2 Windows 发送端（xUnit：12 个测试类，263 个 `[Fact]`/`[Theory]` 声明，展开后共 418 个测试用例）
+### 16.2 Windows 发送端（xUnit：14 个测试类，272 个 `[Fact]`/`[Theory]` 声明，展开后共 448 个测试用例）
 
 - **协议与编码**（`ProtocolConstantsTests`、`AudioPacketTests`、`NackPacketTests`、`ControlMessageTests`、`DiscoveryMessageTests`）：向量逐字节校验、错误拒绝、未知字段忽略、4096 字节行长上限、非法 JSON/UTF-8/BOM、必填字段与类型校验等。
 - **音频与发送节奏**（`AudioEncodingTests`，22）：PCM16/Float32 大端编码与饱和/负零处理、增益 0–200% 与静音、静音标志判定、Packetizer 三模式组包、发送序号回绕、`SendCursor` 启动/暂停/恢复/切换失败保持序列等。
@@ -831,6 +840,8 @@ python tools/generate_test_vectors.py
 - **NDJSON 分帧**（`NdjsonLineReaderTests`，15）：`\n`/`\r\n`/混合结尾、4096 字节边界、超长行、任意分块、取消、EOF 残行。
 - **音频采集**（`AudioCaptureTests`，26）：WASAPI 格式识别（float/PCM、Extensible）、8/16/24/32 位与单声道/多声道转换、44.1 kHz → 48 kHz 重采样、有界队列丢弃计数、管线健壮性等。
 - **网络与辅助**（`NetworkingHelperTests`，27）：设备 ID 持久化/回退、定向广播计算、IPv4 校验与目标解析、码率计算、三模式发包节奏与无漂移、精确等待器/高精度计时器。
+- **界面文案与单位格式**（`UiTextTests`，15）：模式名称与设备状态的中文文案、发送码率/毫秒/字节/计数格式、数据新鲜度与过期提示。
+- **连接主按钮/阶段状态**（`UiConnectionStateTests`，15）：Idle 阶段的预连接尝试（`CanDisconnect=true`）显示「取消连接」并走断开路径；连接/握手中取消、已连接/切换中断开、取消/断开进行中的文案与禁用状态；`EffectivePhase` 将预连接尝试视为「正在连接」。
 - `TestVectors.cs` 提供向量加载与强类型数据模型；`LanSpeaker.Tests.csproj` 通过 `CopyToOutputDirectory` 链接仓库 `docs/test-vectors.json`。
 
 ### 16.3 Android 接收端（纯 JVM JUnit 4：12 个测试类，79 个 `@Test` 用例）
@@ -867,12 +878,12 @@ python tools/generate_test_vectors.py
 
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
-| PC 设备列表一直是空的 | Windows 网络配置文件是“公用”，防火墙阻止了发现回包；或路由器开启 AP 隔离；或 Android 服务没启动 | 运行防火墙脚本（默认仅 Private/Domain）；把网络改为“专用”；关闭路由器 AP 隔离/访客网络；确认 Android 通知栏显示服务运行；直接用 Android 界面显示的 IP 手动连接。若列表区显示 `Discovery is unavailable. Enter the receiver's IP address and connect manually.`，说明 PC 侧发现套接字未能启动（多为 UDP 绑定失败），此时手动输入 IP 仍可连接 |
-| 列表里能看到设备但状态显示 `Busy` | 该 Android 已连接另一台 PC（`streaming`） | 断开另一台 PC，或在 Android 停止后重启接收服务；每个 Android 同时只服务一个发送端 |
-| 手动 IP 连接超时（`Connecting...` → 错误） | IP 填错/设备 IP 变了；防火墙未放行 TCP 47821；不在同一子网；Android 服务未监听 | 在 Android 界面重新确认 IP；`ping <AndroidIP>`；`Test-NetConnection <AndroidIP> -Port 47821`；检查 `Get-NetConnectionProfile` 与防火墙规则；确认服务状态为监听 |
+| PC 的「接收设备」列表一直是空的 | Windows 网络配置文件是“公用”，防火墙阻止了发现回包；或路由器开启 AP 隔离；或 Android 服务没启动 | 运行防火墙脚本（默认仅 Private/Domain）；把网络改为“专用”；关闭路由器 AP 隔离/访客网络；确认 Android 通知栏显示服务运行；直接用 Android 界面显示的 IP 手动连接。若列表区显示“自动发现不可用”，说明 PC 侧发现套接字未能启动（多为 UDP 绑定失败），此时手动输入 IP 仍可连接 |
+| 列表里能看到设备但状态显示「占用中」 | 该 Android 已连接另一台 PC（`streaming`） | 断开另一台 PC，或在 Android 停止后重启接收服务；每个 Android 同时只服务一个发送端 |
+| 手动 IP 连接超时（「正在连接」→ 连接异常） | IP 填错/设备 IP 变了；防火墙未放行 TCP 47821；不在同一子网；Android 服务未监听 | 在 Android 界面重新确认 IP；`ping <AndroidIP>`；`Test-NetConnection <AndroidIP> -Port 47821`；检查 `Get-NetConnectionProfile` 与防火墙规则；确认服务状态为监听 |
 | 连接被拒绝 / 立即断开并提示 `busy` | 已有其他发送端会话 | 停止旧的发送端或重启 Android 接收服务 |
-| 握手超时（PC 显示 `Handshake timed out: no valid helloAck within 3000 ms. Disconnected.`） | TCP 连上了但 3 s 内没有合法 `helloAck`；网络极不稳定或端口被中间设备劫持 | 重试；确认两端使用同一版协议 v1 产物；检查 PC 端 `ACTIVITY` 日志与 Android 通知/界面错误 |
-| 连接成功但几秒后自动断开（PC 显示 `Control connection timed out: no valid message from the receiver for 5000 ms. Disconnected.`） | 控制通道 5 s 空闲超时；Wi-Fi 休眠/AP 隔离/VPN 导致包丢失；Android 服务被系统杀掉 | 关闭 Android 电池优化、保持 Wi-Fi；检查 VPN；查看 Android 是否仍在前台服务运行 |
+| 握手超时（PC 主界面提示连接异常；调试面板日志显示 `Handshake timed out: no valid helloAck within 3000 ms. Disconnected.`） | TCP 连上了但 3 s 内没有合法 `helloAck`；网络极不稳定或端口被中间设备劫持 | 重试；确认两端使用同一版协议 v1 产物；检查 PC 端调试面板的运行日志与 Android 通知/界面错误 |
+| 连接成功但几秒后自动断开（PC 主界面提示连接异常；调试面板日志显示 `Control connection timed out: no valid message from the receiver for 5000 ms. Disconnected.`） | 控制通道 5 s 空闲超时；Wi-Fi 休眠/AP 隔离/VPN 导致包丢失；Android 服务被系统杀掉 | 关闭 Android 电池优化、保持 Wi-Fi；检查 VPN；查看 Android 是否仍在前台服务运行 |
 | 两台设备在不同子网（如 192.168.1.x 与 192.168.2.x） | 路由器/中继隔离或访客网络 | 连接到同一主网络/同一网段；跨子网时广播不可达，手动 IP 也需路由与防火墙放行 |
 | PC 或 Android 开着 VPN | VPN 接管路由，局域网直连/广播失败 | 关闭 VPN 或设置局域网分流后再试 |
 
@@ -880,17 +891,17 @@ python tools/generate_test_vectors.py
 
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
-| 连上了，但 Android 没声音 | Android 媒体音量或 `本机音量` 为 0/静音；音频输出到了蓝牙耳机；PC 没有声音在播放；PC 输出设备/增益/静音设置不对；WASAPI Loopback 未捕获到音频 | 调高 Android 媒体音量与 `本机音量` 并检查蓝牙连接；在 PC 播放一段有声音的内容；检查 PC 端 `AUDIO OUTPUT` 的设备选择、`Gain` 不为 0、`Mute` 未打开；查看 `stats` 的 `playing` 与 `bufferMs` |
-| PC 上 `AUDIO OUTPUT` 显示 `Capture idle`（已连接后仍是）或捕获错误 | 未选择输出设备（`No audio output devices found`）；所选设备被拔出/禁用；WASAPI 打开失败；捕获在连接时未启动 | 查看 `AUDIO OUTPUT` 状态与 `ACTIVITY` 日志（如 `Could not open ...`、`Audio capture stopped ...`）；连接中在下拉框重新选择设备会重启捕获；点击 `Refresh` 重新枚举设备；若确实无设备，连接仍会保持并发送静音保活包，接上设备后选择它即可 |
+| 连上了，但 Android 没声音 | Android 媒体音量或 `本机音量` 为 0/静音；音频输出到了蓝牙耳机；PC 没有声音在播放；PC 输出设备/增益/静音设置不对；WASAPI Loopback 未捕获到音频 | 调高 Android 媒体音量与 `本机音量` 并检查蓝牙连接；在 PC 播放一段有声音的内容；检查 PC 端「声音」卡片的播放设备、「音量增益」不为 0、「静音」未打开；在调试面板查看 `playing`、`bufferMs` 与捕获状态 |
+| PC 的「声音」卡片显示“无法捕获电脑声音，请检查播放设备”（或下拉框显示“未找到播放设备”） | 未选择输出设备；所选设备被拔出/禁用；WASAPI 打开失败；捕获在连接时未启动 | 查看「声音」卡片状态（悬停可看底层错误）与调试面板运行日志（如 `Could not open ...`、`Audio capture stopped ...`）；连接中在下拉框重新选择设备会重启捕获；点击刷新按钮重新枚举设备；若确实无设备，连接仍会保持并发送静音保活包，接上设备后选择它即可 |
 | Android 显示 `音频输出初始化失败，正在重试…` 或 `音频输出异常，正在恢复…` | `AudioTrack` 初始化/写入失败（输出设备被占用、系统音频服务异常、声道/格式不受支持等） | 检查系统媒体音量与蓝牙/耳机连接；停止后重新开启监听；仍失败可重启设备；确认 APK 与系统版本匹配（Android 8.0+） |
 | PC 播放了但两边指标像“在发送”，听不到 | Android 播放器未启动/被系统限制；`underruns` 持续增长；模式/格式不匹配 | 看 `playing` 是否 `Playing`、`underruns` 是否增长；重启接收服务；检查两端版本一致 |
 | 声音断断续续、爆音 | Wi-Fi 抖动/丢包；缓冲目标太低；Android 省电限制；PC 负载高 | 看 `jitterMs`、`underruns`、`packetsLost`/`packetsRecovered`；改用均衡/音乐模式；切 5 GHz 或靠近路由器；关闭 Android 电池优化；关闭 PC 上占用网络的程序 |
 | 低延迟模式经常卡顿 | 20 ms 左右缓冲对 Wi-Fi 抖动容忍度低 | 改用均衡模式；或改善 Wi-Fi 环境 |
 | 音乐模式偶发爆音 | 丢包超出 600 ms 重传窗口或重试 3 次仍失败 | 看 `packetsLost` 与 `packetsRecovered` 差值及本地 NACK/重传计数；改善 Wi-Fi；仍不行时降低网络拥塞 |
 | `packetsLost` 增长但 `packetsRecovered` 不增长/`nackRequests` 为 0 | 非音乐模式本就不发 NACK；或当前模式不是音乐；或 Android 未收到 NACK 回传（防火墙程序规则缺失） | 音乐模式才会重传；确认 PC 已运行防火墙脚本并在 Private/Domain 网络；查 PC 本地 NACK 计数是否增长 |
-| 电脑切了默认播放设备后没声音 | 发送端捕获的是 `AUDIO OUTPUT` 下拉框中选中的设备（启动时默认选中当时的系统默认设备），不会自动跟随之后的系统默认设备切换 | 在 PC 的 `AUDIO OUTPUT` 下拉框中选择新的播放设备（连接中切换会自动重启捕获）；或 `Refresh` 后重新选择；确认新设备正在播放 |
+| 电脑切了默认播放设备后没声音 | 发送端捕获的是「声音」卡片中选中的播放设备（启动时默认选中当时的系统默认设备），不会自动跟随之后的系统默认设备切换 | 在 PC 的「声音」卡片播放设备下拉框中选择新的播放设备（连接中切换会自动重启捕获）；或点击刷新按钮后重新选择；确认新设备正在播放 |
 | 某些应用（如受 DRM 保护的内容/独占模式音频）没有声音 | WASAPI Loopback 无法捕获受保护内容或独占模式输出 | 改用共享模式播放；这是系统音频回环的限制，不是网络问题 |
-| PC 没有可用播放设备 | 没有任何活动的音频输出端点；`AUDIO OUTPUT` 显示 `No audio output devices found` | 插入/启用一个播放设备（扬声器/耳机/HDMI/虚拟声卡）；在 PC 上 `Refresh` 或重启发送端后选择设备。没有捕获设备时仍可连接，但只会发送静音保活包 |
+| PC 没有可用播放设备 | 没有任何活动的音频输出端点；「声音」卡片的下拉框显示“未找到播放设备” | 插入/启用一个播放设备（扬声器/耳机/HDMI/虚拟声卡）；在 PC 上点击刷新按钮或重启发送端后选择设备。没有捕获设备时仍可连接，但只会发送静音保活包 |
 
 ### 17.3 Android 权限与后台
 

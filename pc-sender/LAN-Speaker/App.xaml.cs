@@ -7,6 +7,17 @@ namespace LanSpeaker;
 
 public partial class App : Application
 {
+    /// <summary>
+    /// Shrinks a dialog to the primary work area on high-DPI or small screens;
+    /// it never grows past its designed size or below its minimum size.
+    /// </summary>
+    internal static void FitWindowToWorkArea(Window window)
+    {
+        Rect workArea = SystemParameters.WorkArea;
+        window.Width = Math.Min(window.Width, Math.Max(window.MinWidth, workArea.Width - 20));
+        window.Height = Math.Min(window.Height, Math.Max(window.MinHeight, workArea.Height - 20));
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -35,7 +46,7 @@ public partial class App : Application
         try
         {
             MessageBox.Show(
-                $"LAN-Speaker hit an unexpected UI error:\n\n{e.Exception.Message}",
+                $"LAN-Speaker 遇到未预期的界面错误：\n\n{e.Exception.Message}",
                 "LAN-Speaker",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);

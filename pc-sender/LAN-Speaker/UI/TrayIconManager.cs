@@ -7,7 +7,7 @@ using WpfApplication = System.Windows.Application;
 namespace LanSpeaker;
 
 /// <summary>
-/// System-tray icon with a "Show LAN-Speaker" / "Exit" menu and double-click
+/// System-tray icon with a "显示 LAN-Speaker" / "退出" menu and double-click
 /// restore. Closing the window only hides it; Exit owns full disposal.
 /// </summary>
 public sealed class TrayIconManager : IDisposable
@@ -22,8 +22,8 @@ public sealed class TrayIconManager : IDisposable
     {
         (_icon, _ownsIcon) = LoadIcon();
         _menu = new ContextMenuStrip();
-        var showItem = new ToolStripMenuItem("Show LAN-Speaker");
-        var exitItem = new ToolStripMenuItem("Exit");
+        var showItem = new ToolStripMenuItem("显示 LAN-Speaker");
+        var exitItem = new ToolStripMenuItem("退出");
         showItem.Click += (_, _) => ShowRequested?.Invoke();
         exitItem.Click += (_, _) => ExitRequested?.Invoke();
         _menu.Items.Add(showItem);
@@ -33,7 +33,7 @@ public sealed class TrayIconManager : IDisposable
         _notifyIcon = new NotifyIcon
         {
             Icon = _icon,
-            Text = "LAN-Speaker - Windows sender",
+            Text = "LAN-Speaker - Windows 发送端",
             Visible = true,
             ContextMenuStrip = _menu,
         };

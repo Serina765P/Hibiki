@@ -3,12 +3,10 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LanSpeaker.Audio;
@@ -17,24 +15,23 @@ using LanSpeaker.Protocol;
 
 namespace LanSpeaker;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 {
     private const int MaxLogRows = 400;
 
-    private static readonly Brush IdlePillBackground = MakeBrush("#13223A");
-    private static readonly Brush IdlePillBorder = MakeBrush("#243654");
-    private static readonly Brush SuccessPillBackground = MakeBrush("#0F332A");
-    private static readonly Brush SuccessPillBorder = MakeBrush("#1D6B57");
-    private static readonly Brush WarmPillBackground = MakeBrush("#3A2E14");
-    private static readonly Brush WarmPillBorder = MakeBrush("#7A5A1A");
-    private static readonly Brush InfoPillBackground = MakeBrush("#102C44");
-    private static readonly Brush InfoPillBorder = MakeBrush("#1E5A82");
-    private static readonly Brush ErrorPillBackground = MakeBrush("#3D1B23");
-    private static readonly Brush ErrorPillBorder = MakeBrush("#7F2B36");
-    private static readonly Brush IdleDot = MakeBrush("#64748B");
-    private static readonly Brush WarningText = MakeBrush("#FCD34D");
-    private static readonly Brush ErrorText = MakeBrush("#FCA5A5");
-    private static readonly Brush FooterText = MakeBrush("#C9D6E8");
+    private static readonly Brush IdleDot = MakeBrush("#94A3B8");
+    private static readonly Brush FooterText = MakeBrush("#5C6A80");
+    private static readonly Brush HeroDotIdle = MakeBrush("#CBD5E1");
+    private static readonly Brush HeroDotWarning = MakeBrush("#FCD34D");
+    private static readonly Brush HeroDotSuccess = MakeBrush("#86EFAC");
+    private static readonly Brush HeroDotInfo = MakeBrush("#BFDBFE");
+    private static readonly Brush HeroDotError = MakeBrush("#FCA5A5");
+    private static readonly Brush HeroButtonLightBackground = MakeBrush("#FFFFFF");
+    private static readonly Brush HeroButtonLightForeground = MakeBrush("#1B2A6B");
+    private static readonly Brush HeroButtonLightBorder = MakeBrush("#00FFFFFF");
+    private static readonly Brush HeroButtonGlassBackground = MakeBrush("#26FFFFFF");
+    private static readonly Brush HeroButtonGlassForeground = MakeBrush("#FFFFFF");
+    private static readonly Brush HeroButtonGlassBorder = MakeBrush("#5CFFFFFF");
 
     private readonly SessionController _controller;
     private readonly ObservableCollection<DeviceRow> _deviceRows = new();
@@ -43,6 +40,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _uiTimer;
 
     private TrayIconManager? _tray;
+    private DiagnosticsWindow? _diagnosticsWindow;
     private bool _uiReady;
     private bool _loaded;
     private bool _exiting;
@@ -54,16 +52,17 @@ public partial class MainWindow : Window
     private string? _selectedDeviceId;
     private string _deviceSignature = string.Empty;
     private string _audioSignature = string.Empty;
+    private bool _audioSignatureInitialized;
 
     public MainWindow()
     {
         InitializeComponent();
+        App.FitWindowToWorkArea(this);
         _controller = new SessionController();
         _controller.LogAdded += OnLogAdded;
 
         DeviceList.ItemsSource = _deviceRows;
         AudioDeviceCombo.ItemsSource = _audioRows;
-        LogList.ItemsSource = _logRows;
 
         _uiTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -72,33 +71,6 @@ public partial class MainWindow : Window
         _uiTimer.Tick += OnUiTimerTick;
         _uiReady = true;
     }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        try
-        {
-            IntPtr handle = new WindowInteropHelper(this).Handle;
-            if (handle == IntPtr.Zero)
-            {
-                return;
-            }
-
-            int enabled = 1;
-            // DWMWA_USE_IMMERSIVE_DARK_MODE (20 on current Windows 10/11, 19 on older builds).
-            if (DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int)) != 0)
-            {
-                _ = DwmSetWindowAttribute(handle, 19, ref enabled, sizeof(int));
-            }
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-        {
-            // Dark title bar is cosmetic; keep the standard title bar.
-        }
-    }
-
-    [DllImport("dwmapi.dll", PreserveSig = true)]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     private static Brush MakeBrush(string hex)
     {
@@ -123,7 +95,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppendSystemLog($"Startup error: {ex.Message}");
+            AppendSystemLog($"启动失败：{ex.Message}");
         }
 
         try
@@ -134,7 +106,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppendSystemLog($"System tray icon unavailable: {ex.Message}");
+            AppendSystemLog($"系统托盘图标不可用：{ex.Message}");
         }
 
         _uiTimer.Start();
@@ -166,9 +138,29 @@ public partial class MainWindow : Window
         }
 
         _controller.LogAdded -= OnLogAdded;
+        CloseDiagnosticsWindow();
         TrayIconManager? tray = _tray;
         _tray = null;
         tray?.Dispose();
+    }
+
+    private void CloseDiagnosticsWindow()
+    {
+        DiagnosticsWindow? window = _diagnosticsWindow;
+        _diagnosticsWindow = null;
+        if (window is null)
+        {
+            return;
+        }
+
+        try
+        {
+            window.Close();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        {
+            // Already closing.
+        }
     }
 
     private void HideToTray()
@@ -178,12 +170,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        CloseDiagnosticsWindow();
         Hide();
         ShowInTaskbar = false;
         if (!_balloonShown && _tray is not null)
         {
             _balloonShown = true;
-            _tray.ShowBalloon("LAN-Speaker is still running", "Audio streaming continues in the background. Double-click the tray icon to reopen.");
+            _tray.ShowBalloon(
+                "LAN-Speaker 仍在运行",
+                "声音发送会在后台继续。双击托盘图标可重新打开窗口。");
         }
     }
 
@@ -253,6 +248,7 @@ public partial class MainWindow : Window
         }
 
         _controller.LogAdded -= OnLogAdded;
+        CloseDiagnosticsWindow();
         TrayIconManager? tray = _tray;
         _tray = null;
         tray?.Dispose();
@@ -304,24 +300,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        var row = new LogRow(entry);
         while (_logRows.Count >= MaxLogRows)
         {
             _logRows.RemoveAt(0);
         }
 
-        _logRows.Add(row);
-        if (LogList.IsLoaded)
-        {
-            try
-            {
-                LogList.ScrollIntoView(row);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException)
-            {
-                // Auto-scroll is best effort.
-            }
-        }
+        _logRows.Add(new LogRow(entry));
     }
 
     private void AppendSystemLog(string message)
@@ -346,93 +330,146 @@ public partial class MainWindow : Window
         try
         {
             AppSnapshot snap = _controller.GetSnapshot();
-            UpdateStatus(snap);
+            UpdateHero(snap);
+            UpdateFooter(snap);
             UpdateDevices(snap);
             UpdateAudioDevices(snap);
             UpdateCapture(snap);
             UpdateGainMute(snap);
             UpdateModes(snap);
             UpdateButtons(snap);
-            UpdateTelemetry(snap);
-            UpdateTargetPlaceholder();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppendSystemLog($"UI refresh error: {ex.Message}");
+            AppendSystemLog($"界面刷新失败：{ex.Message}");
         }
     }
 
-    private void UpdateStatus(AppSnapshot snap)
+    private void UpdateHero(AppSnapshot snap)
     {
-        ConnectionPhase phase = snap.Session.Phase;
+        ConnectionPhase phase = UiConnectionState.EffectivePhase(snap.Session.Phase, snap.CanDisconnect);
+        AudioMode displayMode = snap.DisplayMode;
+        string modeName = UiText.ModeName(displayMode);
+        bool hasTarget = !string.IsNullOrWhiteSpace(snap.TargetText);
+        string target = snap.TargetText.Trim();
+
         string pillText;
-        Brush pillDot;
-        Brush pillBackground;
-        Brush pillBorder;
-        Brush footerDot;
+        string title;
+        string subtitle;
+        Brush dot;
 
         switch (phase)
         {
             case ConnectionPhase.Connecting:
-                pillText = "Connecting...";
-                pillDot = UiBrushes.Warning;
-                pillBackground = WarmPillBackground;
-                pillBorder = WarmPillBorder;
-                footerDot = UiBrushes.Warning;
+                pillText = "正在连接";
+                title = "正在连接接收端…";
+                subtitle = hasTarget ? $"正在连接 {target}，请稍候。" : "正在建立连接，请稍候。";
+                dot = HeroDotWarning;
                 break;
             case ConnectionPhase.Handshaking:
-                pillText = "Handshaking...";
-                pillDot = UiBrushes.Warning;
-                pillBackground = WarmPillBackground;
-                pillBorder = WarmPillBorder;
-                footerDot = UiBrushes.Warning;
+                pillText = "正在握手";
+                title = "正在建立音频会话…";
+                subtitle = hasTarget ? $"已连接 {target}，正在确认播放参数。" : "正在确认播放参数，请稍候。";
+                dot = HeroDotWarning;
                 break;
             case ConnectionPhase.Connected:
-                pillText = "Connected";
-                pillDot = UiBrushes.Success;
-                pillBackground = SuccessPillBackground;
-                pillBorder = SuccessPillBorder;
-                footerDot = snap.StatusIsError ? UiBrushes.Error : UiBrushes.Success;
+                pillText = "已连接";
+                title = string.IsNullOrWhiteSpace(snap.Session.ReceiverName)
+                    ? (string.IsNullOrWhiteSpace(snap.ReceiverIp) ? "接收端" : snap.ReceiverIp!)
+                    : snap.Session.ReceiverName!;
+                subtitle = $"{snap.ReceiverIp ?? "未知地址"} · {modeName}模式 · 正在发送电脑声音";
+                dot = HeroDotSuccess;
                 break;
             case ConnectionPhase.SwitchingMode:
-                pillText = "Switching mode...";
-                pillDot = UiBrushes.Accent;
-                pillBackground = InfoPillBackground;
-                pillBorder = InfoPillBorder;
-                footerDot = UiBrushes.Warning;
+                pillText = "正在切换";
+                title = string.IsNullOrWhiteSpace(snap.Session.ReceiverName)
+                    ? (string.IsNullOrWhiteSpace(snap.ReceiverIp) ? "接收端" : snap.ReceiverIp!)
+                    : snap.Session.ReceiverName!;
+                subtitle = snap.PendingTargetMode is { } pending
+                    ? $"正在切换到{UiText.ModeName(pending)}模式，请稍候…"
+                    : "正在切换播放模式，请稍候…";
+                dot = HeroDotInfo;
                 break;
             default:
-                pillText = "Not connected";
                 if (snap.StatusIsError)
                 {
-                    pillDot = UiBrushes.Error;
-                    pillBackground = ErrorPillBackground;
-                    pillBorder = ErrorPillBorder;
+                    pillText = "连接异常";
+                    title = "让电脑的声音，从手机播放";
+                    subtitle = "连接失败或已中断，请检查接收端与网络设置。";
+                    dot = HeroDotError;
                 }
                 else
                 {
-                    pillDot = IdleDot;
-                    pillBackground = IdlePillBackground;
-                    pillBorder = IdlePillBorder;
+                    pillText = "未连接";
+                    title = "让电脑的声音，从手机播放";
+                    subtitle = hasTarget
+                        ? $"已选择 {target}，点击“连接设备”开始。"
+                        : "选择同一 Wi-Fi 下的 Android 接收端，然后开始连接。";
+                    dot = HeroDotIdle;
                 }
 
-                footerDot = snap.StatusIsError ? UiBrushes.Error : IdleDot;
                 break;
         }
 
-        StatusPill.Background = pillBackground;
-        StatusPill.BorderBrush = pillBorder;
-        StatusPillDot.Fill = pillDot;
-        StatusPillText.Text = pillText;
-        StatusFooterDot.Fill = footerDot;
-        StatusFooterText.Text = snap.StatusMessage;
-        StatusFooterText.Foreground = snap.StatusIsError ? ErrorText : FooterText;
+        HeroStatusDot.Fill = dot;
+        HeroStatusText.Text = pillText;
+        HeroTitleText.Text = title;
+        HeroSubtitleText.Text = subtitle;
+    }
+
+    private void UpdateFooter(AppSnapshot snap)
+    {
+        ConnectionPhase phase = UiConnectionState.EffectivePhase(snap.Session.Phase, snap.CanDisconnect);
+        string message;
+        Brush dot;
+        Brush textBrush = FooterText;
+
+        if (snap.StatusIsError)
+        {
+            message = "操作未完成或连接异常，打开调试面板可查看详细原因。";
+            dot = UiBrushes.Error;
+            textBrush = UiBrushes.Error;
+        }
+        else
+        {
+            switch (phase)
+            {
+                case ConnectionPhase.Connecting:
+                    message = "正在连接接收端…";
+                    dot = UiBrushes.Warning;
+                    break;
+                case ConnectionPhase.Handshaking:
+                    message = "正在建立音频会话…";
+                    dot = UiBrushes.Warning;
+                    break;
+                case ConnectionPhase.Connected:
+                    message = "已连接，电脑正在播放的声音会实时发送到接收端。";
+                    dot = UiBrushes.Success;
+                    break;
+                case ConnectionPhase.SwitchingMode:
+                    message = "正在切换播放模式，请稍候…";
+                    dot = UiBrushes.Warning;
+                    break;
+                default:
+                    bool hasTarget = !string.IsNullOrWhiteSpace(snap.TargetText);
+                    message = hasTarget
+                        ? "准备就绪，点击“连接设备”开始。"
+                        : "准备就绪。选择接收端或输入 IP 地址后即可连接。";
+                    dot = IdleDot;
+                    break;
+            }
+        }
+
+        StatusFooterDot.Fill = dot;
+        StatusFooterText.Text = message;
+        StatusFooterText.Foreground = textBrush;
+        StatusFooterText.ToolTip = snap.StatusIsError ? snap.StatusMessage : null;
     }
 
     private void UpdateDevices(AppSnapshot snap)
     {
         IReadOnlyList<DiscoveredDevice> devices = snap.DiscoveredDevices;
-        DeviceCountText.Text = devices.Count == 1 ? "1 found" : $"{devices.Count} found";
+        DeviceCountText.Text = devices.Count == 0 ? "未发现设备" : $"{devices.Count} 台";
 
         string signature = string.Join("|", devices.Select(d => $"{d.DeviceId}:{d.DeviceName}:{d.IpAddressText}:{d.State}"));
         if (!string.Equals(signature, _deviceSignature, StringComparison.Ordinal))
@@ -468,8 +505,8 @@ public partial class MainWindow : Window
         if (!hasDevices)
         {
             DeviceEmptyText.Text = snap.DiscoveryStarted
-                ? "Searching for receivers on the local network...\nMake sure the LAN-Speaker Android receiver is listening on the same Wi-Fi."
-                : "Discovery is unavailable. Enter the receiver's IP address and connect manually.";
+                ? "正在搜索同一局域网内的接收端…\n请确认 Android 端已开启接收服务，并与电脑连接同一个 Wi-Fi。"
+                : "自动发现不可用。\n请在下方输入接收端 IP 地址或主机名后连接。";
         }
     }
 
@@ -480,8 +517,9 @@ public partial class MainWindow : Window
             ? string.Join("|", devices.Select(d => $"{d.Id}:{d.FriendlyName}:{d.IsDefault}"))
             : "error:" + snap.AudioDevicesError;
 
-        if (!string.Equals(signature, _audioSignature, StringComparison.Ordinal))
+        if (!_audioSignatureInitialized || !string.Equals(signature, _audioSignature, StringComparison.Ordinal))
         {
+            _audioSignatureInitialized = true;
             _audioSignature = signature;
             _syncingAudioCombo = true;
             try
@@ -489,14 +527,14 @@ public partial class MainWindow : Window
                 _audioRows.Clear();
                 if (devices.Count == 0)
                 {
-                    _audioRows.Add(new AudioDeviceRow(string.Empty, "No audio output devices found", isPlaceholder: true));
+                    _audioRows.Add(new AudioDeviceRow(string.Empty, "未找到播放设备", isPlaceholder: true));
                     AudioDeviceCombo.SelectedIndex = 0;
                 }
                 else
                 {
                     foreach (CaptureDeviceInfo device in devices)
                     {
-                        string label = device.IsDefault ? $"{device.FriendlyName}  ·  system default" : device.FriendlyName;
+                        string label = device.IsDefault ? $"{device.FriendlyName}（系统默认）" : device.FriendlyName;
                         _audioRows.Add(new AudioDeviceRow(device.Id, label));
                     }
 
@@ -526,8 +564,11 @@ public partial class MainWindow : Window
             }
         }
 
-        AudioDeviceCombo.IsEnabled = devices.Count > 0;
-        RefreshAudioButton.IsEnabled = !snap.IsActive;
+        bool audioSelectionAllowed = snap.Session.Phase == ConnectionPhase.Idle
+            ? snap.CanConnect
+            : snap.CanDisconnect;
+        AudioDeviceCombo.IsEnabled = devices.Count > 0 && audioSelectionAllowed;
+        RefreshAudioButton.IsEnabled = snap.CanConnect;
     }
 
     private void UpdateCapture(AppSnapshot snap)
@@ -537,26 +578,31 @@ public partial class MainWindow : Window
         {
             CaptureDot.Fill = UiBrushes.Success;
             CaptureStatusText.Foreground = UiBrushes.Muted;
-            string format = string.IsNullOrEmpty(capture.FormatDescription) ? string.Empty : $" ({capture.FormatDescription})";
-            CaptureStatusText.Text = $"Capturing: {capture.DeviceName ?? "audio output"}{format}";
+            CaptureStatusText.Text = $"正在捕获：{capture.DeviceName ?? "播放设备"}";
+            CaptureStatusText.ToolTip = string.IsNullOrEmpty(capture.FormatDescription)
+                ? null
+                : $"当前捕获格式：{capture.FormatDescription}";
         }
         else if (!string.IsNullOrEmpty(capture.LastError))
         {
             CaptureDot.Fill = UiBrushes.Warning;
-            CaptureStatusText.Foreground = WarningText;
-            CaptureStatusText.Text = capture.LastError;
+            CaptureStatusText.Foreground = UiBrushes.Warning;
+            CaptureStatusText.Text = "无法捕获电脑声音，请检查播放设备";
+            CaptureStatusText.ToolTip = capture.LastError;
         }
         else if (!string.IsNullOrEmpty(snap.AudioDevicesError))
         {
             CaptureDot.Fill = UiBrushes.Warning;
-            CaptureStatusText.Foreground = WarningText;
-            CaptureStatusText.Text = snap.AudioDevicesError;
+            CaptureStatusText.Foreground = UiBrushes.Warning;
+            CaptureStatusText.Text = "无法读取播放设备";
+            CaptureStatusText.ToolTip = snap.AudioDevicesError;
         }
         else
         {
             CaptureDot.Fill = IdleDot;
             CaptureStatusText.Foreground = UiBrushes.Muted;
-            CaptureStatusText.Text = "Capture idle";
+            CaptureStatusText.Text = "未开始捕获，连接后自动启动";
+            CaptureStatusText.ToolTip = null;
         }
     }
 
@@ -580,8 +626,6 @@ public partial class MainWindow : Window
         {
             MuteToggle.IsChecked = snap.Muted;
         }
-
-        MuteToggle.Content = snap.Muted ? "Muted" : "Mute";
     }
 
     private void UpdateModes(AppSnapshot snap)
@@ -593,141 +637,124 @@ public partial class MainWindow : Window
         ModeBalancedRadio.IsChecked = checkedMode == AudioMode.Balanced;
         ModeMusicRadio.IsChecked = checkedMode == AudioMode.Music;
 
-        bool enabled = snap.Session.Phase is ConnectionPhase.Idle or ConnectionPhase.Connected;
+        ConnectionPhase phase = snap.Session.Phase;
+        bool enabled = (phase == ConnectionPhase.Idle && snap.CanConnect)
+            || (phase == ConnectionPhase.Connected && snap.CanDisconnect);
         ModeLowRadio.IsEnabled = enabled;
         ModeBalancedRadio.IsEnabled = enabled;
         ModeMusicRadio.IsEnabled = enabled;
 
+        ConnectionPhase displayPhase = UiConnectionState.EffectivePhase(phase, snap.CanDisconnect);
         AudioMode display = snap.DisplayMode;
-        ModeSpec spec = ModeSpecs.Get(display);
         if (pending is { } pendingMode)
         {
-            ModeHintText.Text = $"Switching to {ModeName(pendingMode)} - waiting for receiver...";
+            ModeHintText.Text = $"正在切换到{UiText.ModeName(pendingMode)}…";
             ModeHintText.Foreground = UiBrushes.Warning;
         }
         else if (snap.IsConnected)
         {
-            ModeHintText.Text = $"Current mode: {ModeName(display)}  ·  {spec.PacketMs} ms packets";
+            ModeHintText.Text = $"当前：{UiText.ModeName(display)}模式 · 可随时切换";
+            ModeHintText.Foreground = UiBrushes.Muted;
+        }
+        else if (displayPhase is ConnectionPhase.Connecting or ConnectionPhase.Handshaking)
+        {
+            ModeHintText.Text = "连接完成后可切换模式";
             ModeHintText.Foreground = UiBrushes.Muted;
         }
         else
         {
-            ModeHintText.Text = $"Preferred for next connection: {ModeName(display)}  ·  {spec.PacketMs} ms packets";
+            ModeHintText.Text = "连接后将使用此模式";
             ModeHintText.Foreground = UiBrushes.Muted;
         }
     }
 
     private void UpdateButtons(AppSnapshot snap)
     {
-        ConnectButton.IsEnabled = snap.CanConnect;
-        DisconnectButton.IsEnabled = snap.CanDisconnect;
-        ConnectButton.Content = snap.Session.Phase switch
+        ConnectionPhase phase = snap.Session.Phase;
+        ConnectionButtonState state = UiConnectionState.Compute(
+            phase,
+            snap.CanConnect,
+            snap.CanDisconnect,
+            !string.IsNullOrWhiteSpace(snap.TargetText));
+
+        bool isConnectAction = state.Action == ConnectionButtonAction.Connect;
+        if (isConnectAction)
         {
-            ConnectionPhase.Connecting => "Connecting...",
-            ConnectionPhase.Handshaking => "Handshaking...",
-            _ => "Connect",
-        };
-
-        TargetIpBox.IsEnabled = !snap.IsActive;
-        DeviceList.IsEnabled = !snap.IsActive;
-    }
-
-    private void UpdateTelemetry(AppSnapshot snap)
-    {
-        bool active = snap.IsActive;
-        ReceiverStatsSnapshot? receiver = snap.ReceiverStats;
-        StatsMessage? stats = receiver?.Stats;
-
-        SendBitrateText.Text = active ? FormatBitrate(snap.SendBitrateBps) : "—";
-        SendBitrateText.Foreground = active ? UiBrushes.Accent : UiBrushes.Muted;
-        AudioMode displayMode = snap.DisplayMode;
-        CurrentModeText.Text = $"{ModeName(displayMode)} · {ModeSpecs.Get(displayMode).PacketMs} ms";
-
-        if (stats is not null)
-        {
-            BufferText.Text = FormatMilliseconds(stats.BufferMs);
-            LatencyText.Text = FormatMilliseconds(stats.LatencyMs);
-            PlayingText.Text = stats.Playing ? "Playing" : "Prebuffering";
-            PlayingText.Foreground = stats.Playing ? UiBrushes.Success : UiBrushes.Warning;
-
-            ReceivedText.Text = FormatCount(stats.PacketsReceived);
-            LostText.Text = FormatCount(stats.PacketsLost);
-            LostText.Foreground = stats.PacketsLost > 0 ? WarningText : UiBrushes.Text;
-            RecoveredText.Text = FormatCount(stats.PacketsRecovered);
-            RecoveredText.Foreground = stats.PacketsRecovered > 0 ? UiBrushes.Success : UiBrushes.Text;
-            NackReqText.Text = FormatCount(stats.NackRequests);
-            UnderrunsText.Text = FormatCount(stats.Underruns);
-            UnderrunsText.Foreground = stats.Underruns > 0 ? WarningText : UiBrushes.Text;
-            JitterText.Text = FormatMilliseconds(stats.JitterMs);
-
-            string age = receiver is null ? string.Empty : FormatAge(receiver.ReceivedAtMs);
-            bool modeMatches = stats.Mode == displayMode;
-            ReceiverStatsMeta.Text = modeMatches
-                ? $"mode {ModeName(stats.Mode)}  ·  updated {age}"
-                : $"mode {ModeName(stats.Mode)} (stale)  ·  updated {age}";
-            ReceiverStatsMeta.Foreground = modeMatches ? UiBrushes.Subtle : UiBrushes.Warning;
+            ConnectButton.Background = HeroButtonLightBackground;
+            ConnectButton.Foreground = HeroButtonLightForeground;
+            ConnectButton.BorderBrush = HeroButtonLightBorder;
         }
         else
         {
-            BufferText.Text = "—";
-            LatencyText.Text = "—";
-            PlayingText.Text = "—";
-            PlayingText.Foreground = UiBrushes.Muted;
-            ReceivedText.Text = "—";
-            LostText.Text = "—";
-            LostText.Foreground = UiBrushes.Text;
-            RecoveredText.Text = "—";
-            RecoveredText.Foreground = UiBrushes.Text;
-            NackReqText.Text = "—";
-            UnderrunsText.Text = "—";
-            UnderrunsText.Foreground = UiBrushes.Text;
-            JitterText.Text = "—";
-            ReceiverStatsMeta.Text = "no stats yet";
-            ReceiverStatsMeta.Foreground = UiBrushes.Subtle;
+            ConnectButton.Background = HeroButtonGlassBackground;
+            ConnectButton.Foreground = HeroButtonGlassForeground;
+            ConnectButton.BorderBrush = HeroButtonGlassBorder;
         }
 
-        if (active)
-        {
-            AudioSendStats local = snap.LocalStats;
-            PacketsSentText.Text = FormatCount(local.PacketsSent);
-            PayloadSentText.Text = FormatBytes(local.PayloadBytesSent);
-            LocalNackText.Text = FormatCount(local.NackDatagramsReceived);
-            RetransmitText.Text = FormatCount(local.RetransmittedPackets);
-            SilenceText.Text = FormatCount(local.SilencePacketsSent);
-            LocalStatsMeta.Text = snap.Session.Phase switch
-            {
-                ConnectionPhase.Connecting => "connecting...",
-                ConnectionPhase.Handshaking => "handshaking...",
-                ConnectionPhase.SwitchingMode => "paused for switch",
-                _ => local.Paused ? "paused" : $"mode {ModeName(displayMode)}",
-            };
-        }
-        else
-        {
-            PacketsSentText.Text = "—";
-            PayloadSentText.Text = "—";
-            LocalNackText.Text = "—";
-            RetransmitText.Text = "—";
-            SilenceText.Text = "—";
-            LocalStatsMeta.Text = "waiting for a session";
-        }
-    }
+        ConnectButtonIcon.Symbol = state.UseStopIcon
+            ? Wpf.Ui.Controls.SymbolRegular.Stop24
+            : isConnectAction
+                ? Wpf.Ui.Controls.SymbolRegular.PlugConnected24
+                : Wpf.Ui.Controls.SymbolRegular.PlugDisconnected24;
+        ConnectButtonText.Text = state.Text;
+        System.Windows.Automation.AutomationProperties.SetName(ConnectButton, state.Text);
+        ConnectButton.IsEnabled = state.IsEnabled;
 
-    private void UpdateTargetPlaceholder()
-    {
-        if (TargetPlaceholder is null)
-        {
-            return;
-        }
-
-        TargetPlaceholder.Visibility = TargetIpBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        TargetIpBox.IsEnabled = snap.CanConnect;
+        DeviceList.IsEnabled = snap.CanConnect;
     }
 
     // ---- Event handlers ----------------------------------------------------
 
+    private void OnWindowKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F12)
+        {
+            e.Handled = true;
+            ShowDiagnostics();
+        }
+    }
+
+    private void OnDiagnosticsClick(object sender, RoutedEventArgs e)
+    {
+        ShowDiagnostics();
+    }
+
+    private void ShowDiagnostics()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        if (_diagnosticsWindow is { IsVisible: true } existing)
+        {
+            if (existing.WindowState == WindowState.Minimized)
+            {
+                existing.WindowState = WindowState.Normal;
+            }
+
+            existing.Activate();
+            return;
+        }
+
+        var window = new DiagnosticsWindow(_controller, _logRows)
+        {
+            Owner = this,
+        };
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_diagnosticsWindow, window))
+            {
+                _diagnosticsWindow = null;
+            }
+        };
+        _diagnosticsWindow = window;
+        window.Show();
+    }
+
     private void OnTargetIpChanged(object sender, TextChangedEventArgs e)
     {
-        UpdateTargetPlaceholder();
         if (!_uiReady || _syncingTarget)
         {
             return;
@@ -751,6 +778,31 @@ public partial class MainWindow : Window
                 }
             }
         }
+
+        try
+        {
+            UpdateButtons(_controller.GetSnapshot());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The periodic refresh will surface any persistent problem.
+        }
+    }
+
+    private void OnTargetIpKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || !_uiReady || _exiting)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (_controller.GetSnapshot().IsActive || string.IsNullOrWhiteSpace(TargetIpBox.Text))
+        {
+            return;
+        }
+
+        _ = ConnectFromUiAsync();
     }
 
     private void OnDeviceSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -778,7 +830,14 @@ public partial class MainWindow : Window
         }
 
         _controller.SetTargetText(row.IpAddress);
-        UpdateTargetPlaceholder();
+        try
+        {
+            UpdateButtons(_controller.GetSnapshot());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The periodic refresh will surface any persistent problem.
+        }
     }
 
     private void OnDeviceDoubleClick(object sender, MouseButtonEventArgs e)
@@ -800,13 +859,43 @@ public partial class MainWindow : Window
         }
 
         _controller.SetTargetText(row.IpAddress);
-        UpdateTargetPlaceholder();
         _ = ConnectFromUiAsync();
     }
 
     private async void OnConnectClick(object sender, RoutedEventArgs e)
     {
-        await ConnectFromUiAsync();
+        if (_exiting)
+        {
+            return;
+        }
+
+        try
+        {
+            AppSnapshot snap = _controller.GetSnapshot();
+            ConnectionButtonState state = UiConnectionState.Compute(
+                snap.Session.Phase,
+                snap.CanConnect,
+                snap.CanDisconnect,
+                !string.IsNullOrWhiteSpace(snap.TargetText));
+            if (!state.IsEnabled)
+            {
+                return;
+            }
+
+            if (state.Action == ConnectionButtonAction.Disconnect)
+            {
+                await DisconnectFromUiAsync();
+            }
+            else
+            {
+                await ConnectFromUiAsync();
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppendSystemLog($"连接操作失败：{ex.Message}");
+            RefreshUi();
+        }
     }
 
     private async Task ConnectFromUiAsync()
@@ -819,23 +908,25 @@ public partial class MainWindow : Window
         try
         {
             _controller.SetTargetText(TargetIpBox.Text);
+            if (string.IsNullOrWhiteSpace(TargetIpBox.Text))
+            {
+                AppendSystemLog("连接失败：请先选择接收端或输入 IP 地址。");
+                RefreshUi();
+                return;
+            }
+
             await _controller.ConnectAsync();
             RefreshUi();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppendSystemLog($"Connection error: {ex.Message}");
+            AppendSystemLog($"连接失败：{ex.Message}");
             RefreshUi();
         }
     }
 
-    private async void OnDisconnectClick(object sender, RoutedEventArgs e)
+    private async Task DisconnectFromUiAsync()
     {
-        if (_exiting)
-        {
-            return;
-        }
-
         try
         {
             await _controller.DisconnectAsync("userStopped");
@@ -843,7 +934,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppendSystemLog($"Disconnect error: {ex.Message}");
+            AppendSystemLog($"断开连接时出错：{ex.Message}");
             RefreshUi();
         }
     }
@@ -873,12 +964,21 @@ public partial class MainWindow : Window
 
         try
         {
+            AppSnapshot snap = _controller.GetSnapshot();
+            AudioMode effectiveMode = snap.Session.Phase == ConnectionPhase.Connected
+                ? snap.PendingTargetMode ?? snap.DisplayMode
+                : snap.SelectedMode;
+            if (mode == effectiveMode)
+            {
+                return;
+            }
+
             await _controller.SelectModeAsync(mode);
             RefreshUi();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppendSystemLog($"Mode switch error: {ex.Message}");
+            AppendSystemLog($"切换播放模式失败：{ex.Message}");
             RefreshUi();
         }
     }
@@ -926,7 +1026,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppendSystemLog($"Audio device change error: {ex.Message}");
+            AppendSystemLog($"切换播放设备失败：{ex.Message}");
             RefreshUi();
         }
     }
@@ -945,79 +1045,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppendSystemLog($"Audio device refresh error: {ex.Message}");
+            AppendSystemLog($"刷新播放设备失败：{ex.Message}");
             RefreshUi();
         }
-    }
-
-    private void OnClearLogClick(object sender, RoutedEventArgs e)
-    {
-        _logRows.Clear();
-    }
-
-    // ---- Formatting helpers ------------------------------------------------
-
-    private static string ModeName(AudioMode mode) => mode switch
-    {
-        AudioMode.Low => "Low latency",
-        AudioMode.Balanced => "Balanced",
-        AudioMode.Music => "Music",
-        _ => mode.ToString(),
-    };
-
-    private static string FormatBitrate(double bitsPerSecond)
-    {
-        if (!double.IsFinite(bitsPerSecond) || bitsPerSecond <= 0)
-        {
-            return "0.00 Mbps";
-        }
-
-        if (bitsPerSecond >= 1_000_000)
-        {
-            return string.Format(CultureInfo.InvariantCulture, "{0:0.00} Mbps", bitsPerSecond / 1_000_000.0);
-        }
-
-        return string.Format(CultureInfo.InvariantCulture, "{0:0} kbps", bitsPerSecond / 1_000.0);
-    }
-
-    private static string FormatMilliseconds(double milliseconds)
-    {
-        return string.Format(CultureInfo.InvariantCulture, "{0:0.0} ms", milliseconds);
-    }
-
-    private static string FormatCount(long value)
-    {
-        return value.ToString("N0", CultureInfo.InvariantCulture);
-    }
-
-    private static string FormatBytes(long bytes)
-    {
-        if (bytes >= 1_000_000)
-        {
-            return string.Format(CultureInfo.InvariantCulture, "{0:0.00} MB", bytes / 1_000_000.0);
-        }
-
-        if (bytes >= 1_000)
-        {
-            return string.Format(CultureInfo.InvariantCulture, "{0:0.0} KB", bytes / 1_000.0);
-        }
-
-        return string.Format(CultureInfo.InvariantCulture, "{0} B", bytes);
-    }
-
-    private static string FormatAge(long receivedAtUnixMs)
-    {
-        double seconds = (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - receivedAtUnixMs) / 1000.0;
-        if (seconds < 0.05)
-        {
-            return "just now";
-        }
-
-        if (seconds > 5.0)
-        {
-            return string.Format(CultureInfo.InvariantCulture, "{0:0}s ago (stale)", seconds);
-        }
-
-        return string.Format(CultureInfo.InvariantCulture, "{0:0.0}s ago", seconds);
     }
 }

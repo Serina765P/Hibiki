@@ -17,7 +17,7 @@
     <Product>LAN-Speaker</Product>
     <Company>LAN-Speaker</Company>
     <Description>Windows 11 sender for the LAN-Speaker protocol v1.</Description>
-    <NeutralLanguage>en-US</NeutralLanguage>
+    <NeutralLanguage>zh-CN</NeutralLanguage>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- WPF takes its DPI awareness from the manifest (PerMonitorV2); the WinForms
          analyzer suggests ApplicationHighDpiMode, which only applies to WinForms startup. -->
@@ -26,10 +26,12 @@
 
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app-icon.png" />
   </ItemGroup>
 
   <ItemGroup>
