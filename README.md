@@ -833,13 +833,14 @@ python tools/generate_test_vectors.py
 - **网络与辅助**（`NetworkingHelperTests`，27）：设备 ID 持久化/回退、定向广播计算、IPv4 校验与目标解析、码率计算、三模式发包节奏与无漂移、精确等待器/高精度计时器。
 - `TestVectors.cs` 提供向量加载与强类型数据模型；`LanSpeaker.Tests.csproj` 通过 `CopyToOutputDirectory` 链接仓库 `docs/test-vectors.json`。
 
-### 16.3 Android 接收端（纯 JVM JUnit 4：11 个测试类，68 个 `@Test` 用例）
+### 16.3 Android 接收端（纯 JVM JUnit 4：12 个测试类，79 个 `@Test` 用例）
 
 - **协议与常量**（`ProtocolConstantsTest`、`AudioPacketTest`、`NackPacketTest`、`ControlCodecTest`、`DiscoveryCodecTest`）：与向量逐字节/逐字段校验（用 `org.json` 交叉验证）、非法输入拒绝、构建器参数校验等。
 - **Jitter Buffer 三模式**（`JitterBufferModesTest`，13）：三模式预缓冲目标、乱序重排、缺失隐藏、迟到原包恢复、播放头越过后丢弃/重复包忽略、欠载重缓冲与基线重建、各模式溢出裁剪与播放头推进、32 位序列号回绕、错误模式包忽略、注入时钟驱动、平滑抖动估计，以及跨模式一致性用例（三模式下的重排/恢复、隐藏/欠载行为一致）。
 - **均衡模式自适应水位**（`JitterBufferBalancedTest`，2）：欠载后上调目标、平稳后回落（限制在 50–80 ms）；持续抖动时上调到上界。
 - **音乐模式 NACK**（`JitterBufferNackTest`，8）：发现空洞立即 NACK、最多 3 次与重试退避、仅窗口内请求、恢复后取消后续重试、未恢复空洞按序隐藏、发送失败不计入已发 NACK、low/balanced 不发 NACK、600 ms 窗口过期与播放头越过后停止请求。
-- **字节序/指标/序列号**（`PcmEndianTest`，5；`PlaybackMetricsTest`，3；`SequenceMathTest`，4）：向量负载大端→本机字节序、静音负载、播放状态/延迟/舍入、序列号回绕比较。
+- **字节序/指标/序列号**（`PcmEndianTest`，6；`PlaybackMetricsTest`，3；`SequenceMathTest`，4）：向量负载大端→本机字节序、静音负载、FLOAT32 到 AudioTrack `float[]` 的逐位转换、播放状态/延迟/舍入、序列号回绕比较。
+- **熄屏自动音乐模式**（`ScreenModeCoordinatorTest`，10）：锁屏切音乐、亮屏恢复、已音乐/已禁用/切换中不重复请求、亮屏时切换仍在途的延迟重试、锁屏期间用户/PC 改模式不覆盖、失败回滚、会话结束时恢复用户所选模式。
 - 测试资源通过 `app/build.gradle.kts` 中 `sourceSets.test.resources.srcDir("../../docs")` 直接指向仓库 `docs/`，不复制向量。
 - **范围说明**：JVM 单测覆盖纯 Kotlin 的协议 codec、Jitter Buffer、字节序、序列号与指标；`ReceiverService`、`ReceiverRuntime`、Socket 绑定、`AudioTrack`、通知与权限流程依赖 Android 框架/设备，CI 不运行仪器测试或设备测试，需在真机上按 [§8](#8-windows-端使用)–[§10](#10-连接步骤与模式选择) 验证。
 
