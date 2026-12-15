@@ -1,0 +1,213 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  build-pc:
+    name: Test and build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate release tag
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid release tag: $tag"
+          }
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run unit tests
+        run: dotnet test pc-sender/Hibiki.sln -c Release
+
+      - name: Publish self-contained single-file win-x64 executable
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          dotnet publish pc-sender/Hibiki/Hibiki.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version="$version" -o pc-sender/publish/win-x64
+
+      - name: Stage release asset
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $out = 'release'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $exe = 'pc-sender/publish/win-x64/Hibiki.exe'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+            throw "Publish output not found: $exe"
+          }
+          $target = Join-Path $out "Hibiki-$version-win-x64.exe"
+          Copy-Item -LiteralPath $exe -Destination $target
+          Get-Item -LiteralPath $target | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Upload Windows asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-pc
+          path: release/Hibiki-*-win-x64.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  build-android:
+    name: Test and build signed Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: android-receiver
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate release tag
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag: $tag"
+            exit 1
+          fi
+
+      - name: Require Android signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing Android signing secret: $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hibiki-release.p12"
+          test -s "$RUNNER_TEMP/hibiki-release.p12"
+
+      - name: Run JVM unit tests
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Assemble signed release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/hibiki-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gradle -PversionName="$version" -PversionCode="${{ github.run_number }}" assembleRelease --no-daemon --stacktrace
+
+      - name: Verify signature and stage release APK
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          apk="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$apk" ]; then
+            echo "Signed release APK not found at $apk"
+            find app/build/outputs/apk -maxdepth 3 -type f -print 2>/dev/null || true
+            exit 1
+          fi
+          apksigner="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$apksigner" ]; then
+            "$apksigner" verify --verbose --print-certs "$apk"
+          else
+            keytool -printcert -jarfile "$apk"
+          fi
+          mkdir -p ../release
+          cp "$apk" "../release/Hibiki-$version-android.apk"
+
+      - name: Upload Android asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release/Hibiki-*-android.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish GitHub pre-release
+    needs:
+      - build-pc
+      - build-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Windows asset
+        uses: actions/download-artifact@v4
+        with:
+          name: release-pc
+          path: assets
+
+      - name: Download Android asset
+        uses: actions/download-artifact@v4
+        with:
+          name: release-android
+          path: assets
+
+      - name: Create or refresh GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          (cd assets && sha256sum ./* > SHA256SUMS.txt)
+          ls -l assets
+          prerelease_flag=""
+          case "$version" in
+            *-*) prerelease_flag="--prerelease" ;;
+          esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --clobber
+          else
+            gh release create "$TAG" assets/* \
+              --title "Hibiki $TAG" \
+              --generate-notes \
+              --verify-tag \
+              $prerelease_flag
+          fi
