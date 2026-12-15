@@ -148,6 +148,6 @@ class PcmEndianTest {
         val silence = ByteArray(AudioMode.MUSIC.payloadBytes)
         assertTrue(PcmEndian.float32WireToNativeFloats(silence).all { it == 0.0f })
         expectThrows<IllegalArgumentException> { PcmEndian.float32WireToNativeFloats(ByteArray(6)) }
-        assertEquals("000000000000003f", payload.copyOfRange(0, 8).toHex())
+        assertEquals("000000003f000000", payload.copyOfRange(0, 8).toHex())
     }
 }
