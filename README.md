@@ -391,6 +391,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 2. 在 Android 上允许“安装未知应用”：打开 **设置 → 应用 → 特殊应用权限 → 安装未知应用**（不同厂商路径略有差异），为你用来打开 APK 的文件管理器/浏览器开启权限。
 3. 点击 `app-debug.apk` → 安装；若 Play Protect 提示“未知开发者/未通过扫描”，选择“仍要安装/继续安装”。Debug 签名 APK 出现该提示属于正常现象。
 4. 安装完成后打开应用。Android 8.0（API 26）及以上均受支持；应用不需要 root，也不依赖 Google Play 服务。
+5. **安装新构建前先卸载旧版**：Actions 每次构建都在 GitHub 运行器上生成全新的 debug 签名证书，因此新 APK 无法覆盖安装旧版本（`adb install -r` 会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。请到 **设置 → 应用 → LAN-Speaker 接收端 → 卸载**，或执行 `adb uninstall com.lanspeaker.receiver`，再安装新的 `app-debug.apk`；卸载只会清空本应用的音量/模式偏好。
 
 ### 9.2 权限与系统设置
 
