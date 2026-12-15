@@ -47,7 +47,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: LAN-Speaker-android-debug
+          name: Hibiki-android-debug
           path: android-receiver/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -56,7 +56,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: LAN-Speaker-android-test-reports
+          name: Hibiki-android-test-reports
           path: |
             android-receiver/app/build/reports/tests/
             android-receiver/app/build/test-results/

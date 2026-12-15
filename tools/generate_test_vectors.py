@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate docs/test-vectors.json for LAN-Speaker protocol version 1.
+"""Generate docs/test-vectors.json for Hibiki protocol version 1.
 
 This script is the reproducible source of the cross-language golden vectors.
 It intentionally computes sizes and offsets from the protocol tables below so
@@ -395,7 +395,7 @@ def main() -> None:
     vectors = {
         "protocolVersion": PROTOCOL_VERSION,
         "description": (
-            "LAN-Speaker protocol v1 golden vectors. All multi-byte integers and PCM "
+            "Hibiki protocol v1 golden vectors. All multi-byte integers and PCM "
             "samples in UDP audio/NACK packets are big-endian. Control/discovery "
             "messages are single-line UTF-8 JSON."
         ),

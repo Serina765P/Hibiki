@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.lanspeaker.receiver"
+    namespace = "io.github.serina765p.hibiki"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.lanspeaker.receiver"
+        applicationId = "io.github.serina765p.hibiki"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

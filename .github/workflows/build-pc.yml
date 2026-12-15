@@ -40,14 +40,14 @@ jobs:
         run: dotnet --list-sdks
 
       - name: Run unit tests
-        run: dotnet test pc-sender/LAN-Speaker.sln -c Release
+        run: dotnet test pc-sender/Hibiki.sln -c Release
 
       - name: Publish self-contained single-file win-x64 executable
-        run: dotnet publish pc-sender/LAN-Speaker/LAN-Speaker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o pc-sender/publish/win-x64
+        run: dotnet publish pc-sender/Hibiki/Hibiki.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o pc-sender/publish/win-x64
 
       - name: Verify published executable exists
         run: |
-          $exe = 'pc-sender/publish/win-x64/LAN-Speaker.exe'
+          $exe = 'pc-sender/publish/win-x64/Hibiki.exe'
           if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
             throw "Publish output not found: $exe"
           }
@@ -60,7 +60,7 @@ jobs:
       - name: Upload Windows executable
         uses: actions/upload-artifact@v4
         with:
-          name: LAN-Speaker-win-x64
-          path: pc-sender/publish/win-x64/LAN-Speaker.exe
+          name: Hibiki-win-x64
+          path: pc-sender/publish/win-x64/Hibiki.exe
           if-no-files-found: error
           retention-days: 14

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LAN-Speaker 接收端</string>
+    <string name="app_name">Hibiki 接收端</string>
 
     <!-- Header -->
-    <string name="hero_title">LAN-Speaker</string>
+    <string name="hero_title">Hibiki</string>
     <string name="hero_subtitle">局域网无线音箱接收端</string>
-    <string name="cd_brand_icon">LAN-Speaker 图标</string>
+    <string name="cd_brand_icon">Hibiki 图标</string>
 
     <!-- Hero status card -->
     <string name="label_local_ip">本机局域网 IP</string>
@@ -74,8 +74,8 @@
 
     <!-- Notification -->
     <string name="notification_channel_name">播放与监听</string>
-    <string name="notification_channel_description">LAN-Speaker 前台播放服务的常驻通知</string>
-    <string name="notification_title">LAN-Speaker 接收端</string>
+    <string name="notification_channel_description">Hibiki 前台播放服务的常驻通知</string>
+    <string name="notification_title">Hibiki 接收端</string>
     <string name="notification_starting">正在启动监听…</string>
     <string name="notification_stopped">已停止监听</string>
     <string name="notification_listening">监听中 · 等待电脑连接</string>

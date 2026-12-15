@@ -1,13 +1,13 @@
-# LAN-Speaker
+# Hibiki
 
 **把 Windows 11 电脑的声音，通过局域网实时投送到 Android 设备的扬声器。**
 
-LAN-Speaker 由一个 Windows 11 发送端（`pc-sender`，.NET 8 + WPF）和一个 Android 接收端（`android-receiver`，Kotlin + Material 3）组成，二者通过仓库内冻结的 **LAN-Speaker Protocol v1**（[docs/protocol.md](docs/protocol.md)）通信。电脑上正在播放的声音（浏览器、音乐播放器、视频、游戏……的共享模式系统混音）会从 Android 设备的扬声器播放出来，无需在 Android 上安装同样的应用。
+Hibiki 由一个 Windows 11 发送端（`pc-sender`，.NET 8 + WPF）和一个 Android 接收端（`android-receiver`，Kotlin + Material 3）组成，二者通过仓库内冻结的 **Hibiki Protocol v1**（[docs/protocol.md](docs/protocol.md)）通信。电脑上正在播放的声音（浏览器、音乐播放器、视频、游戏……的共享模式系统混音）会从 Android 设备的扬声器播放出来，无需在 Android 上安装同样的应用。
 
 - **发送端（PC）**：用 WASAPI Loopback 捕获 Windows 播放设备的声音，重采样为 48 kHz 立体声，按所选模式切成 UDP 音频包发往 Android。
 - **接收端（Android）**：自动应答发现请求、接受控制连接、把 UDP 音频包送入 Jitter Buffer，再用 `AudioTrack` 播放；音乐模式支持 NACK 丢包重传。
 - **三种模式**：低延迟（5 ms 分包）、均衡（10 ms 分包）、音乐（20 ms 分包、Float32、带重传），可在通话/播放过程中从任意一端热切换。
-- **零本地构建门槛**：推送到 GitHub 后由 GitHub Actions 自动产出 `LAN-Speaker.exe` 与 `app-debug.apk`，直接下载安装即可。
+- **零本地构建门槛**：推送到 GitHub 后由 GitHub Actions 自动产出 `Hibiki.exe` 与 `app-debug.apk`，直接下载安装即可。
 
 > **安全边界（请先阅读）**：协议面向**受信任的局域网**，没有认证、加密或完整性保护。不要在公共 Wi-Fi、访客网络或不可信网络中使用。详见[安全与已知限制](#18-安全与已知限制)。
 
@@ -39,7 +39,7 @@ LAN-Speaker 由一个 Windows 11 发送端（`pc-sender`，.NET 8 + WPF）和一
 
 ## 1 项目简介
 
-LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑的声音从手边的 Android 手机或平板播放出来。
+Hibiki 是一个“局域网无线扬声器”方案：让 Windows 电脑的声音从手边的 Android 手机或平板播放出来。
 
 它解决的是这类日常问题：
 
@@ -123,8 +123,8 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
 - **音乐模式重传**：保留最近 600 ms 主音频包环形缓冲，响应 Android 的 NACK 并重传；调试面板的「发送端本地」区域单独显示收到的 NACK 报文数与实际重传包数。
 - **静音保活**：没有音频输出、系统静音、「静音」打开或增益为 0 时，仍按节奏发送全零静音包（`SILENCE` 标志），避免接收端欠载与恢复播放时爆音。
 - **独立调试面板**：显示发送码率、当前模式、接收端上报的缓冲/延迟/抖动/丢包/恢复/NACK/欠载，以及发送端本地包数、负载、NACK、重传、静音包计数和最近 400 条运行日志（可清空）。
-- **桌面集成**：中文托盘菜单「显示 LAN-Speaker」/「退出」（双击恢复窗口）；关闭窗口隐藏到托盘并继续发送；「退出」会先优雅断开连接再退出。
-- **单文件分发**：CI 发布 win-x64 自包含（self-contained）单文件 `LAN-Speaker.exe`，目标机器无需安装 .NET 运行时。
+- **桌面集成**：中文托盘菜单「显示 Hibiki」/「退出」（双击恢复窗口）；关闭窗口隐藏到托盘并继续发送；「退出」会先优雅断开连接再退出。
+- **单文件分发**：CI 发布 win-x64 自包含（self-contained）单文件 `Hibiki.exe`，目标机器无需安装 .NET 运行时。
 
 ### Android 接收端（android-receiver）
 
@@ -186,7 +186,7 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
 **为什么既需要端口规则又需要程序规则？**
 
 - 固定端口规则（TCP 47821、UDP 47820/47822）覆盖控制通道、发现与音频的固定端口流量；
-- 但 PC 的音频 UDP 套接字和发现请求套接字在协议中绑定的是**临时端口**：Android 的 `announce` 与音乐模式的 NACK 都会回传到 PC 的临时端口。按**程序**（`LAN-Speaker.exe`）放行入站/出站，才能稳定覆盖这些回传流量。`scripts/allow-firewall.ps1` 会同时创建两类规则。
+- 但 PC 的音频 UDP 套接字和发现请求套接字在协议中绑定的是**临时端口**：Android 的 `announce` 与音乐模式的 NACK 都会回传到 PC 的临时端口。按**程序**（`Hibiki.exe`）放行入站/出站，才能稳定覆盖这些回传流量。`scripts/allow-firewall.ps1` 会同时创建两类规则。
 
 ---
 
@@ -199,7 +199,7 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
 | 接收端系统 | Android 8.0（API 26）及以上；建议 Android 13/14 设备（注意通知与前台服务权限） |
 | 接收端硬件 | 任意带扬声器/耳机孔的 Android 手机或平板；无需 root |
 | 网络 | PC 与 Android 在同一可信局域网/子网；无 AP 隔离；建议 5 GHz Wi-Fi 或 PC 有线 |
-| 防火墙 | Windows 需放行 LAN-Speaker（运行一次 `scripts/allow-firewall.ps1`，需要管理员权限） |
+| 防火墙 | Windows 需放行 Hibiki（运行一次 `scripts/allow-firewall.ps1`，需要管理员权限） |
 | 云构建 | 一个 GitHub 账号（用于触发 GitHub Actions 并下载构建产物）；无需配置任何 Secrets |
 | 本地 Android 构建（可选） | JDK 17、Android SDK（Platform 34、Build-Tools）、Gradle 8.9（仓库**不包含** Gradle Wrapper） |
 | 本地 PC 构建（可选） | .NET 8 SDK（Windows 10/11）；xUnit 测试无需额外组件 |
@@ -220,7 +220,7 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
    ```powershell
    git init
    git add .
-   git commit -m "Initial commit: LAN-Speaker"
+   git commit -m "Initial commit: Hibiki"
    git branch -M main
    git remote add origin https://github.com/<你的账号>/<仓库名>.git
    git push -u origin main
@@ -234,8 +234,8 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
 
    | 工作流文件 | Actions 中显示的名称 | 产物 |
    |---|---|---|
-   | `.github/workflows/build-pc.yml` | **Build PC Sender** | `LAN-Speaker-win-x64`（含 `LAN-Speaker.exe`） |
-   | `.github/workflows/build-android.yml` | **Build Android Receiver** | `LAN-Speaker-android-debug`（含 `app-debug.apk`） |
+   | `.github/workflows/build-pc.yml` | **Build PC Sender** | `Hibiki-win-x64`（含 `Hibiki.exe`） |
+   | `.github/workflows/build-android.yml` | **Build Android Receiver** | `Hibiki-android-debug`（含 `app-debug.apk`） |
 
    也可以随时手动触发：打开仓库的 **Actions** 标签页 → 选择对应工作流 → **Run workflow** → 选择分支 → 运行（对应 `workflow_dispatch`）。
 
@@ -245,15 +245,15 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
 
 1. 打开仓库的 **Actions** 标签页，选择 **Build PC Sender** 或 **Build Android Receiver**，点开最近一次成功的运行（绿色对勾）。
 2. 在运行详情页底部找到 **Artifacts** 区域，点击下载：
-   - **Windows 发送端**：`LAN-Speaker-win-x64` → 解压得到 `LAN-Speaker.exe`
-   - **Android 接收端**：`LAN-Speaker-android-debug` → 解压得到 `app-debug.apk`
-   - 若 Android 单元测试失败，还会额外上传 `LAN-Speaker-android-test-reports`（测试报告，便于排查失败原因；正常成功时不会出现）
-3. **重要：GitHub 下载的 Artifact 是 `.zip` 压缩包，不是直接的 exe/apk。** 请先解压；若压缩包里有一层子目录，进入该目录即可看到 `LAN-Speaker.exe` 或 `app-debug.apk`。
+   - **Windows 发送端**：`Hibiki-win-x64` → 解压得到 `Hibiki.exe`
+   - **Android 接收端**：`Hibiki-android-debug` → 解压得到 `app-debug.apk`
+   - 若 Android 单元测试失败，还会额外上传 `Hibiki-android-test-reports`（测试报告，便于排查失败原因；正常成功时不会出现）
+3. **重要：GitHub 下载的 Artifact 是 `.zip` 压缩包，不是直接的 exe/apk。** 请先解压；若压缩包里有一层子目录，进入该目录即可看到 `Hibiki.exe` 或 `app-debug.apk`。
 4. 产物保留期：exe 与 apk 为 **14 天**，测试报告为 **7 天**。过期后重新运行工作流（或重新 push）即可再次生成。
 
 ### 7.3 产物说明
 
-- `LAN-Speaker.exe`：Windows x64 **自包含单文件**发布（`--self-contained true` + `PublishSingleFile`），直接双击运行，无需安装 .NET 运行时；不需要安装程序。
+- `Hibiki.exe`：Windows x64 **自包含单文件**发布（`--self-contained true` + `PublishSingleFile`），直接双击运行，无需安装 .NET 运行时；不需要安装程序。
 - `app-debug.apk`：Android **Debug** 签名 APK，可直接安装到设备（需允许“安装未知应用”）；不是应用商店发布包，不提供自动更新。
 - 两个工作流都先跑单元测试：**测试失败时不会上传对应产物**，请先在 Actions 日志中修复失败测试。
 
@@ -263,21 +263,21 @@ LAN-Speaker 是一个“局域网无线扬声器”方案：让 Windows 电脑�
 
 ### 8.1 下载与首次运行
 
-1. 从 Actions 下载 `LAN-Speaker-win-x64` 的 zip 并解压，得到 `LAN-Speaker.exe`（建议放到固定目录，例如 `D:\Tools\LAN-Speaker\LAN-Speaker.exe`，不要留在“下载”临时目录）。
+1. 从 Actions 下载 `Hibiki-win-x64` 的 zip 并解压，得到 `Hibiki.exe`（建议放到固定目录，例如 `D:\Tools\Hibiki\Hibiki.exe`，不要留在“下载”临时目录）。
 2. 若首次双击被 **SmartScreen** 拦截：点击“更多信息” → “仍要运行”。
 3. 若文件是从浏览器/聊天工具下载的，可能带有“来自其他计算机”的锁定标记；可右键文件 → 属性 → 勾选“解除锁定” → 确定，或在 PowerShell 中执行：
 
    ```powershell
-   Unblock-File -LiteralPath .\LAN-Speaker.exe
+   Unblock-File -LiteralPath .\Hibiki.exe
    ```
 
-4. `LAN-Speaker.exe` 本身**不需要管理员权限**运行；如果系统提示“需要管理员权限”，通常是你点击了防火墙脚本或保留了旧快捷方式，请检查运行对象。
+4. `Hibiki.exe` 本身**不需要管理员权限**运行；如果系统提示“需要管理员权限”，通常是你点击了防火墙脚本或保留了旧快捷方式，请检查运行对象。
 
 ### 8.2 放行 Windows 防火墙
 
 首次使用前，推荐先运行仓库中的一键脚本，避免 Windows Defender 防火墙拦截发现回包、TCP 控制连接或音乐模式的 NACK 重传。
 
-**适用脚本**：[scripts/allow-firewall.ps1](scripts/allow-firewall.ps1)（位于仓库 `scripts/` 目录；如果你只下载了 exe 产物，需要另外获取仓库中的该脚本，或手动在“Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙”中放行 `LAN-Speaker.exe` 并允许专用网络）。
+**适用脚本**：[scripts/allow-firewall.ps1](scripts/allow-firewall.ps1)（位于仓库 `scripts/` 目录；如果你只下载了 exe 产物，需要另外获取仓库中的该脚本，或手动在“Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙”中放行 `Hibiki.exe` 并允许专用网络）。
 
 在仓库根目录打开 PowerShell，执行：
 
@@ -291,32 +291,32 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1
 
 **脚本会做什么（幂等、可重复运行）：**
 
-1. 删除并重新创建由本脚本管理的同名规则（分组 `LAN-Speaker`），因此可安全重复运行；不会改动其他任何防火墙规则，也不会关闭防火墙。
+1. 删除并重新创建由本脚本管理的同名规则（分组 `Hibiki`），因此可安全重复运行；不会改动其他任何防火墙规则，也不会关闭防火墙。
 2. 创建 **6 条固定端口规则**（适用网络配置文件默认 `Private, Domain`）：
-   - 入站：`LAN-Speaker - TCP 47821 Inbound`、`LAN-Speaker - UDP 47820 Inbound`、`LAN-Speaker - UDP 47822 Inbound`
-   - 出站：`LAN-Speaker - TCP 47821 Outbound`、`LAN-Speaker - UDP 47820 Outbound`、`LAN-Speaker - UDP 47822 Outbound`（出站按远程端口匹配）
-3. 自动查找 `LAN-Speaker.exe`（`-ExePath` 优先；否则在脚本目录、仓库根目录、`pc-sender/publish/win-x64`、`pc-sender` 常见构建输出目录、当前目录、用户“下载”目录（最多 3 层子目录）与桌面中查找最近修改的一个），找到后创建 **2 条程序规则**：
-   - `LAN-Speaker - Program Inbound (LAN-Speaker.exe)`
-   - `LAN-Speaker - Program Outbound (LAN-Speaker.exe)`
-   - 这两条规则放行 `LAN-Speaker.exe` 的全部协议流量，用于覆盖发现应答、音乐模式 NACK 回传所使用的**临时 UDP 端口**。
-4. 以中文汇总创建/删除结果。若未找到 `LAN-Speaker.exe`，只创建 6 条端口规则并提示如何用 `-ExePath` 重新运行。
+   - 入站：`Hibiki - TCP 47821 Inbound`、`Hibiki - UDP 47820 Inbound`、`Hibiki - UDP 47822 Inbound`
+   - 出站：`Hibiki - TCP 47821 Outbound`、`Hibiki - UDP 47820 Outbound`、`Hibiki - UDP 47822 Outbound`（出站按远程端口匹配）
+3. 自动查找 `Hibiki.exe`（`-ExePath` 优先；否则在脚本目录、仓库根目录、`pc-sender/publish/win-x64`、`pc-sender` 常见构建输出目录、当前目录、用户“下载”目录（最多 3 层子目录）与桌面中查找最近修改的一个），找到后创建 **2 条程序规则**：
+   - `Hibiki - Program Inbound (Hibiki.exe)`
+   - `Hibiki - Program Outbound (Hibiki.exe)`
+   - 这两条规则放行 `Hibiki.exe` 的全部协议流量，用于覆盖发现应答、音乐模式 NACK 回传所使用的**临时 UDP 端口**。
+4. 以中文汇总创建/删除结果。若未找到 `Hibiki.exe`，只创建 6 条端口规则并提示如何用 `-ExePath` 重新运行。
 
 **常用参数：**
 
 | 参数 | 说明 | 示例 |
 |---|---|---|
 | `-Profile` | 规则适用的网络配置文件：`Private`、`Domain`、`Public`、`Any`（可逗号分隔多个，不区分大小写）；默认 `Private, Domain` | `-Profile Private,Public`、`-Profile Any` |
-| `-ExePath` | 显式指定 `LAN-Speaker.exe` 的完整路径；省略时自动查找 | `-ExePath "D:\Tools\LAN-Speaker\LAN-Speaker.exe"` |
+| `-ExePath` | 显式指定 `Hibiki.exe` 的完整路径；省略时自动查找 | `-ExePath "D:\Tools\Hibiki\Hibiki.exe"` |
 | `-Remove` | 删除本脚本创建的全部规则（端口 + 程序），不创建新规则 | `-Remove` |
 
 示例：
 
 ```powershell
-# 默认：Private + Domain 配置文件，自动查找 LAN-Speaker.exe
+# 默认：Private + Domain 配置文件，自动查找 Hibiki.exe
 powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1
 
-# 显式指定 exe 路径（例如 exe 放在 D:\Tools\LAN-Speaker\）
-powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -ExePath "D:\Tools\LAN-Speaker\LAN-Speaker.exe"
+# 显式指定 exe 路径（例如 exe 放在 D:\Tools\Hibiki\）
+powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -ExePath "D:\Tools\Hibiki\Hibiki.exe"
 
 # 你的 Windows 网络被识别为“公用”：显式放行 Private + Public（仅在可信网络使用！）
 powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Profile Private,Public
@@ -328,14 +328,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 **注意事项：**
 
 - 脚本默认只对 **专用/域** 网络生效。Windows 11 新网络有时默认是“公用网络”：请到“设置 → 网络和 Internet → Wi-Fi/以太网 → 属性”把网络配置文件改为“专用网络”，或使用 `-Profile Private,Public`（会同时放宽公用网络下的规则，请确认当前网络可信）。
-- 如果之后移动了 `LAN-Speaker.exe`，请重新运行脚本更新程序规则（或先 `-Remove` 再用新的 `-ExePath` 运行）。
-- 检查已创建的规则：`Get-NetFirewallRule -Group 'LAN-Speaker' | Format-Table DisplayName,Enabled,Direction,Profile`；或打开 `wf.msc`（高级安全 Windows Defender 防火墙）查看分组 `LAN-Speaker`。
+- 如果之后移动了 `Hibiki.exe`，请重新运行脚本更新程序规则（或先 `-Remove` 再用新的 `-ExePath` 运行）。
+- 检查已创建的规则：`Get-NetFirewallRule -Group 'Hibiki' | Format-Table DisplayName,Enabled,Direction,Profile`；或打开 `wf.msc`（高级安全 Windows Defender 防火墙）查看分组 `Hibiki`。
 - 如果防火墙策略由公司/域组策略或第三方安全软件接管，本地规则可能不生效，需要联系管理员放行对应程序与端口。
 - **首次运行时 Windows 也可能弹出“Windows 安全中心警报”**：如果你暂时没运行脚本，至少勾选“专用网络”并允许访问；但音乐模式 NACK 回传仍建议运行脚本创建程序规则。
 
 ### 8.3 界面与操作
 
-主窗口为 Windows 11 风格浅色界面（WPF-UI 4.3.0），默认简体中文；标题栏左侧为应用图标与 **LAN-Speaker**，右侧是「调试面板」按钮和窗口控制按钮。内容区由顶部连接横幅、左侧「接收设备」、右侧「播放模式」与「声音」、底部状态栏组成；窗口较矮时右侧模式/声音区域可纵向滚动。实时遥测和事件日志已移到独立的调试面板，主窗口不再展示调试信息。
+主窗口为 Windows 11 风格浅色界面（WPF-UI 4.3.0），默认简体中文；标题栏左侧为应用图标与 **Hibiki**，右侧是「调试面板」按钮和窗口控制按钮。内容区由顶部连接横幅、左侧「接收设备」、右侧「播放模式」与「声音」、底部状态栏组成；窗口较矮时右侧模式/声音区域可纵向滚动。实时遥测和事件日志已移到独立的调试面板，主窗口不再展示调试信息。
 
 **顶部连接横幅**
 
@@ -375,8 +375,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 
 ### 8.4 托盘与退出
 
-- 点击窗口关闭按钮（X）**不会退出**：窗口（以及已打开的调试面板）隐藏/关闭并从任务栏移除，正在进行的发送/捕获继续在后台运行；首次隐藏时托盘气泡提示“LAN-Speaker 仍在运行”（“声音发送会在后台继续。双击托盘图标可重新打开窗口。”）。
-- 托盘图标：双击或右键菜单「显示 LAN-Speaker」恢复窗口；右键「退出」才会真正退出。
+- 点击窗口关闭按钮（X）**不会退出**：窗口（以及已打开的调试面板）隐藏/关闭并从任务栏移除，正在进行的发送/捕获继续在后台运行；首次隐藏时托盘气泡提示“Hibiki 仍在运行”（“声音发送会在后台继续。双击托盘图标可重新打开窗口。”）。
+- 托盘图标：双击或右键菜单「显示 Hibiki」恢复窗口；右键「退出」才会真正退出。
 - 选择「退出」时，若当前已连接，会先发送 `bye`（`reason: "shutdown"`）、停止捕获并释放会话，然后退出进程；Android 端随之回到监听状态。
 - 普通“最小化”只是最小化到任务栏，不会隐藏到托盘。只想停止发送而不退出程序，请点击主按钮「断开连接」（连接中显示为「取消连接」）。
 
@@ -388,7 +388,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 - **模式选择时机**：未连接时选择的是下次连接的首选模式；连接中/握手中/切换中不可更改；已连接时点击会热切换（等 Android 确认；被拒绝时保留旧模式并继续旧序列）。
 - **错误反馈**：连接失败、目标无效、握手超时、对端 `busy`、模式切换超时等会在主窗口底部状态栏显示中文概述（连接横幅状态胶囊显示“连接异常”），同时把底层原因写入调试面板的运行日志与「当前状态」；只有未预期的 UI 异常才会弹出警告对话框。
 - **发现**：程序启动后持续在后台广播 `discover`（不依赖是否连接）；发现不可用时仍可手动输入 IPv4 或主机名连接。手动输入支持 IPv4 字面量或主机名（通过系统 DNS 解析为 IPv4）。
-- **持久化**：PC 端只持久化稳定的设备 ID（`%LOCALAPPDATA%\LAN-Speaker\device-id`）与机器名；模式、增益、静音、目标地址不跨进程保存（每次启动默认为 Balanced、100%、未静音）。
+- **持久化**：PC 端只持久化稳定的设备 ID（`%LOCALAPPDATA%\Hibiki\device-id`）与机器名；模式、增益、静音、目标地址不跨进程保存（每次启动默认为 Balanced、100%、未静音）。
 
 ---
 
@@ -396,26 +396,26 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 
 ### 9.1 安装 APK
 
-1. 从 Actions 下载 `LAN-Speaker-android-debug` 的 zip 并解压，得到 `app-debug.apk`；把 APK 传到 Android 设备（USB、网盘、局域网传输、聊天工具等均可；也可以在 Android 浏览器中直接下载并解压）。
+1. 从 Actions 下载 `Hibiki-android-debug` 的 zip 并解压，得到 `app-debug.apk`；把 APK 传到 Android 设备（USB、网盘、局域网传输、聊天工具等均可；也可以在 Android 浏览器中直接下载并解压）。
 2. 在 Android 上允许“安装未知应用”：打开 **设置 → 应用 → 特殊应用权限 → 安装未知应用**（不同厂商路径略有差异），为你用来打开 APK 的文件管理器/浏览器开启权限。
 3. 点击 `app-debug.apk` → 安装；若 Play Protect 提示“未知开发者/未通过扫描”，选择“仍要安装/继续安装”。Debug 签名 APK 出现该提示属于正常现象。
 4. 安装完成后打开应用。Android 8.0（API 26）及以上均受支持；应用不需要 root，也不依赖 Google Play 服务。
-5. **安装新构建前先卸载旧版**：Actions 每次构建都在 GitHub 运行器上生成全新的 debug 签名证书，因此新 APK 无法覆盖安装旧版本（`adb install -r` 会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。请到 **设置 → 应用 → LAN-Speaker 接收端 → 卸载**，或执行 `adb uninstall com.lanspeaker.receiver`，再安装新的 `app-debug.apk`；卸载只会清空本应用的音量/模式偏好。
+5. **安装新构建前先卸载旧版**：Actions 每次构建都在 GitHub 运行器上生成全新的 debug 签名证书，因此新 APK 无法覆盖安装旧版本（`adb install -r` 会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。请到 **设置 → 应用 → Hibiki 接收端 → 卸载**，或执行 `adb uninstall io.github.serina765p.hibiki`，再安装新的 `app-debug.apk`；卸载只会清空本应用的音量/模式偏好。
 
 ### 9.2 权限与系统设置
 
 - **通知权限（Android 13+，`POST_NOTIFICATIONS`）**：首次打开 `开启监听` 开关时，应用会弹出系统通知权限请求。**即使拒绝，监听与播放仍可继续**，只是通知栏不显示状态与操作按钮；此时界面会显示 `通知权限未授予：监听与播放仍可正常进行，但通知栏不会显示状态和快捷操作。` 提示与 `打开通知设置` 按钮。建议允许，以便查看状态并使用通知栏的“断开连接/停止监听”。
-- **电池优化**：应用不会自动申请“忽略电池优化”；请手动到 **设置 → 电池 → 电池优化**（不同厂商名称略有差异）把 LAN-Speaker 设为“不优化/无限制”，并在厂商的“后台管理/自启动”设置中允许后台运行。应用界面底部也有相同的提示。
+- **电池优化**：应用不会自动申请“忽略电池优化”；请手动到 **设置 → 电池 → 电池优化**（不同厂商名称略有差异）把 Hibiki 设为“不优化/无限制”，并在厂商的“后台管理/自启动”设置中允许后台运行。应用界面底部也有相同的提示。
 - **声明的权限**：`INTERNET`、`ACCESS_WIFI_STATE`、`CHANGE_WIFI_MULTICAST_STATE`（MulticastLock，用于接收发现/广播流量）、`WAKE_LOCK`（会话期间保持 CPU 唤醒）、`FOREGROUND_SERVICE` 与 `FOREGROUND_SERVICE_MEDIA_PLAYBACK`（Android 14+ 前台媒体播放服务）、`POST_NOTIFICATIONS`（Android 13+ 通知）。应用**不**申请麦克风、存储、位置或电话权限。
 - **前台服务**：服务声明 `android:foregroundServiceType="mediaPlayback"`，启动时立即以 `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK` 调用 `startForeground`；请从应用界面（前台）点击 `开启监听` 启动服务，避免从后台/开机广播启动（Android 12+ 对后台启动前台服务有限制）。
 
 ### 9.3 启动接收服务
 
-1. 打开应用，顶部显示 `LAN-Speaker` 与“局域网无线音箱接收端”；卡片显示 `本机局域网 IP`（Wi-Fi 未连接时显示 `未连接 Wi-Fi`）和固定端口 `发现 47820 · 控制 47821 · 音频 47822`，状态徽标为 `已停止`。
+1. 打开应用，顶部显示 `Hibiki` 与“局域网无线音箱接收端”；卡片显示 `本机局域网 IP`（Wi-Fi 未连接时显示 `未连接 Wi-Fi`）和固定端口 `发现 47820 · 控制 47821 · 音频 47822`，状态徽标为 `已停止`。
 2. 首次点击 `开启监听` 时会请求通知权限（Android 13+）；允许或拒绝均可继续。
 3. 在 `播放模式` 中选择模式（停止/监听状态下选择会保存为下次会话模式；默认 `均衡`），可用 `本机音量` 滑块设置 0–100%（默认 100%）。
    > 注意：协议规定握手时的初始模式由 PC 的 `hello.preferredMode` 决定。Android 会应用该模式并保存为当前选择，因此 **PC 端「播放模式」的选择会覆盖手机上的预选模式**；连接建立后可在任意一端再热切换。
-4. 打开 `开启监听` 开关：状态依次变为 `启动中` → `监听中`（`正在监听，等待电脑连接`），通知栏出现常驻通知 `LAN-Speaker 接收端`。服务绑定 UDP 47820、TCP 47821、UDP 47822 并开始应答发现。
+4. 打开 `开启监听` 开关：状态依次变为 `启动中` → `监听中`（`正在监听，等待电脑连接`），通知栏出现常驻通知 `Hibiki 接收端`。服务绑定 UDP 47820、TCP 47821、UDP 47822 并开始应答发现。
 5. PC 连接后，状态变为 `已连接` 或 `播放中`（`已连接：<电脑名> · 模式：<模式>` / `正在播放：<电脑名> · 模式：<模式>`），`断开当前连接` 按钮出现，诊断区开始更新。
 6. 停止方式：
    - **只结束当前电脑会话、继续等待下次连接**：点击界面 `断开当前连接` 或通知栏 `断开连接`（发送 `bye(reason:"userDisconnected")`，服务保持监听）。
@@ -427,13 +427,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 - **顶部卡片**：`本机局域网 IP` 与端口（`发现 47820 · 控制 47821 · 音频 47822`）、状态徽标（`已停止` / `启动中` / `监听中` / `已连接` / `播放中` / `切换模式` / `停止中`）、状态详情行；出错时在详情下方显示中文错误文本（如 `启动监听失败：无法绑定端口 47821：…`、`无法启动前台服务：…`、`音频输出初始化失败，正在重试…`）。IP 约每 5 秒刷新一次。
 - **控制卡片**：`开启监听` 开关与说明、`播放模式` 三按钮（`低延迟` / `均衡` / `音乐`）与模式说明、`本机音量` 滑块（0–100%，实时生效并持久化）、`断开当前连接`（仅已连接时显示）、`熄屏自动切换音乐模式` 开关（默认开启，持久化键 `auto_music_on_screen_off`）、通知权限提示与 `打开通知设置`（仅在 Android 13+ 首次请求通知权限后仍未授予时显示）。
 - **实时诊断卡片**：`播放状态`（`播放中` / `预缓冲 / 重缓冲`）、`已连接电脑`（`名称（IP）`）、`估算延迟`、`缓冲水位`、`到达抖动`（单位 ms，保留 1 位小数）、`已接收包`、`丢包数`、`重传恢复`、`NACK 请求`、`欠载次数`；未连接时显示 `—` 或 `0`，界面每 200 ms 刷新一次。
-- **通知栏**：标题 `LAN-Speaker 接收端`；内容随状态显示 `正在启动监听…`、`监听中 · 等待电脑连接`、`已连接：<电脑名>`，副标题显示 `模式：<模式>`、`<模式> · 正在播放`、`<模式> · 预缓冲 / 等待音频`、`正在切换模式…` 或错误摘要；通知为常驻（`ongoing`，不可滑动清除），操作按钮为 `断开连接` 与 `停止监听`，点击通知回到应用。Android 13+ 未授予通知权限时系统不显示该通知，但服务仍运行。
+- **通知栏**：标题 `Hibiki 接收端`；内容随状态显示 `正在启动监听…`、`监听中 · 等待电脑连接`、`已连接：<电脑名>`，副标题显示 `模式：<模式>`、`<模式> · 正在播放`、`<模式> · 预缓冲 / 等待音频`、`正在切换模式…` 或错误摘要；通知为常驻（`ongoing`，不可滑动清除），操作按钮为 `断开连接` 与 `停止监听`，点击通知回到应用。Android 13+ 未授予通知权限时系统不显示该通知，但服务仍运行。
 - **模式切换**：已连接时点选其他模式会向 PC 发起热切换；界面显示 `正在切换模式（目标：<模式>）…`、模式按钮暂时禁用、通知副标题为 `正在切换模式…`；成功后按新模式播放。若 PC 拒绝，则恢复原模式；若 2 s 超时，则发送 `bye(reason:"modeSwitchTimeout")` 断开并回到监听状态。PC 端发起切换时，Android 自动应用并刷新界面。
-- **设备标识**：Android 在发现与握手中广播的设备名取自系统设备名（取不到时用设备型号 `Build.MODEL`），PC 端「接收设备」列表即显示该名称；Android 界面的 `已连接电脑` 则显示 PC 的 `deviceName`（Windows 机器名）。PC 的稳定 `deviceId` 持久化在 `%LOCALAPPDATA%\LAN-Speaker\device-id`，Android 的稳定 `deviceId` 持久化在 SharedPreferences（`android-` + 16 位十六进制）。
+- **设备标识**：Android 在发现与握手中广播的设备名取自系统设备名（取不到时用设备型号 `Build.MODEL`），PC 端「接收设备」列表即显示该名称；Android 界面的 `已连接电脑` 则显示 PC 的 `deviceName`（Windows 机器名）。PC 的稳定 `deviceId` 持久化在 `%LOCALAPPDATA%\Hibiki\device-id`，Android 的稳定 `deviceId` 持久化在 SharedPreferences（`android-` + 16 位十六进制）。
 
 ### 9.5 Android 端注意事项
 
-- **息屏与后台**：服务是 `mediaPlayback` 前台服务，监听时持有 MulticastLock，连接期间持有 PARTIAL_WAKE_LOCK 与 WifiLock（API 29+ 为 `WIFI_MODE_FULL_LOW_LATENCY`），可支持息屏播放；但不同厂商的省电策略仍可能限制后台。请把 LAN-Speaker 加入电池优化白名单，并保持 Wi-Fi 连接。
+- **息屏与后台**：服务是 `mediaPlayback` 前台服务，监听时持有 MulticastLock，连接期间持有 PARTIAL_WAKE_LOCK 与 WifiLock（API 29+ 为 `WIFI_MODE_FULL_LOW_LATENCY`），可支持息屏播放；但不同厂商的省电策略仍可能限制后台。请把 Hibiki 加入电池优化白名单，并保持 Wi-Fi 连接。
 - **息屏后的 Wi-Fi 停顿与自动音乐模式**：`WIFI_MODE_FULL_LOW_LATENCY` 在 Android 14+ 需要“应用处于前台且屏幕点亮”才生效（Android 14+ 把 `WIFI_MODE_FULL_HIGH_PERF` 也映射为低延迟锁），所以锁屏后 Wi-Fi 芯片会回到省电调度，出现约 100–250 ms 的周期性延迟尖峰。均衡模式目标 50–80 ms（最大 120 ms）会被打穿，表现为 `underruns` 缓慢增长和偶发轻微卡顿（`packetsLost` 通常仍为 0，因为包只是迟到而不是丢失）。默认开启的「熄屏自动切换音乐模式」会在锁屏时通过 `setMode` 热切到音乐模式（320 ms 缓冲 + NACK），亮屏后切回原模式；若关闭该开关，锁屏期间建议手动选音乐模式，或接受均衡模式的轻微卡顿。切换有约 0.3–0.4 s 的预缓冲停顿，锁屏/解锁瞬间听到短暂停顿属于正常现象。
 - **媒体播放接口（MediaSession/AudioFocus）**：音频焦点与 MediaSession 只影响音频路由/媒体按键与系统“正在播放”识别，不会改变上述 Wi-Fi 锁的前台/亮屏条件；本应用未接入 MediaSession，息屏保活依靠前台服务 + WakeLock + WifiLock + 自动大缓冲切换。
 - **通知权限被拒**：监听与播放不受影响，但通知栏不显示状态与快捷按钮；界面会一直显示权限提示，可点 `打开通知设置` 授权后恢复。没有通知时无法从通知栏停止服务，请回到应用关闭 `开启监听`。
@@ -453,7 +453,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
 1. **同一网络**：确保 Windows PC 与 Android 连接同一个路由器/同一子网（PC 有线 + Android Wi-Fi 到同一路由器也可以）。
 2. **放行防火墙**（首次）：在 PC 上运行 [scripts/allow-firewall.ps1](scripts/allow-firewall.ps1)（见 [§8.2](#82-放行-windows-防火墙)）。
 3. **启动 Android 接收服务**：打开应用，授予通知权限，点击启动按钮；确认通知栏出现前台服务通知、界面状态为“正在监听/等待连接”，并记下界面显示的 **IP 地址**（应形如 `192.168.x.x`）。若状态显示错误，先看通知/界面提示（端口占用、权限不足等）。
-4. **启动 PC 发送端**：运行 `LAN-Speaker.exe`，确认输出设备选择正确（默认是 Windows 当前默认播放设备），播放一段声音测试。
+4. **启动 PC 发送端**：运行 `Hibiki.exe`，确认输出设备选择正确（默认是 Windows 当前默认播放设备），播放一段声音测试。
 5. **发现或手动填写目标**：等待 2–3 秒，PC 的「接收设备」列表会出现设备（「可用」或「占用中」）；若列表为空或自动发现不可用，在下方输入框填写 Android 界面显示的 IP（单击设备行可填入 IP，双击可直接连接）。
 6. **选择模式并连接**：在 PC 的「播放模式」区选择「低延迟」/「均衡」/「音乐」（未连接时作为 `hello.preferredMode` 发送），点击「连接设备」。PC 顶部状态胶囊应依次变为「正在连接」→「正在握手」→「已连接」；Android 状态徽标应变为 `已连接`/`播放中`，初始模式即 PC 选择的模式（Android 预选模式会被握手覆盖）。
 7. **验证声音与指标**：在 PC 上播放音乐/视频，Android 扬声器应出声；查看两端诊断：`playing=true`、`bufferMs` 落在该模式目标范围内、`underruns=0`、`packetsLost`/`packetsRecovered` 较小。
@@ -637,21 +637,21 @@ Android 服务状态：
 ## 13 项目结构
 
 ```text
-LAN-Speaker/
+Hibiki/
 ├── .github/workflows/
 │   ├── build-android.yml        # Android：JDK 17 + Gradle 8.9 → JVM 单测 + Debug APK
 │   └── build-pc.yml             # Windows：.NET 8 → xUnit 测试 + 单文件 exe
 ├── docs/
-│   ├── protocol.md              # LAN-Speaker Protocol v1 规范（已冻结）
+│   ├── protocol.md              # Hibiki Protocol v1 规范（已冻结）
 │   └── test-vectors.json        # 跨语言黄金测试向量（两端测试直接读取）
 ├── tools/
 │   └── generate_test_vectors.py # 生成 docs/test-vectors.json 的脚本
 ├── scripts/
 │   └── allow-firewall.ps1       # Windows 防火墙一键放行/移除（管理员自提升、幂等）
 ├── pc-sender/
-│   ├── LAN-Speaker.sln          # 解决方案：应用 + 测试
-│   ├── LAN-Speaker/             # WPF 发送端（net8.0-windows，WinExe，AssemblyName=LAN-Speaker）
-│   │   ├── LAN-Speaker.csproj    # net8.0-windows WPF；引用 NAudio 与 WPF-UI 4.3.0
+│   ├── Hibiki.sln          # 解决方案：应用 + 测试
+│   ├── Hibiki/             # WPF 发送端（net8.0-windows，WinExe，AssemblyName=Hibiki）
+│   │   ├── Hibiki.csproj    # net8.0-windows WPF；引用 NAudio 与 WPF-UI 4.3.0
 │   │   ├── App.xaml / App.xaml.cs
 │   │   ├── MainWindow.xaml / MainWindow.xaml.cs           # 简体中文主界面（连接、模式、声音）
 │   │   ├── DiagnosticsWindow.xaml / DiagnosticsWindow.xaml.cs # 调试面板（实时指标与运行日志）
@@ -663,29 +663,29 @@ LAN-Speaker/
 │   │   ├── Core/                # 发送游标、发包节奏、码率统计、设备标识、日志与模型
 │   │   ├── Net/                 # 发现广播/应答、设备注册表、TCP 控制状态机、UDP 音频发送、重传环、NDJSON
 │   │   └── UI/                  # 托盘图标管理、中文文案/单位格式（UiText）、设备/日志行模型
-│   └── LanSpeaker.Tests/        # xUnit 测试；通过 csproj 链接读取 docs/test-vectors.json
-│       ├── LanSpeaker.Tests.csproj
+│   └── Hibiki.Tests/        # xUnit 测试；通过 csproj 链接读取 docs/test-vectors.json
+│       ├── Hibiki.Tests.csproj
 │       ├── TestVectors.cs
 │       └── *Tests.cs
 ├── android-receiver/            # Gradle 根工程（故意不含 Wrapper；CI 提供 Gradle 8.9）
 │   ├── build.gradle.kts         # com.android.application 8.7.2 + kotlin.android 2.1.0
-│   ├── settings.gradle.kts      # rootProject.name = "LanSpeakerReceiver"; include(":app")
+│   ├── settings.gradle.kts      # rootProject.name = "HibikiReceiver"; include(":app")
 │   ├── gradle.properties
 │   ├── .gitignore
 │   └── app/
-│       ├── build.gradle.kts     # namespace/applicationId=com.lanspeaker.receiver；compileSdk/targetSdk 34、minSdk 26；ViewBinding；测试资源指向 ../../docs
+│       ├── build.gradle.kts     # namespace/applicationId=io.github.serina765p.hibiki；compileSdk/targetSdk 34、minSdk 26；ViewBinding；测试资源指向 ../../docs
 │       ├── proguard-rules.pro
 │       └── src/
 │           ├── main/
 │           │   ├── AndroidManifest.xml
-│           │   ├── java/com/lanspeaker/receiver/
+│           │   ├── java/io/github/serina765p/hibiki/
 │           │   │   ├── protocol/ # 常量、音频/NACK 编解码、控制/发现 codec、NDJSON 行读取
 │           │   │   ├── audio/    # JitterBuffer（三模式 + NACK）、AudioTrack 输出、AudioPipeline、字节序/指标
 │           │   │   ├── service/  # 前台服务、ReceiverRuntime、发现应答、TCP 控制、UDP 音频、锁、通知
 │           │   │   ├── ui/       # MainActivity（单屏控制面板）
 │           │   │   └── util/     # 设备名/设备 ID、本机 IP、SharedPreferences
 │           │   └── res/          # activity_main.xml、strings/colors/themes、图标与 drawable
-│           └── test/java/com/lanspeaker/receiver/  # 纯 JVM 单元测试（读取 docs/test-vectors.json）
+│           └── test/java/io/github/serina765p/hibiki/  # 纯 JVM 单元测试（读取 docs/test-vectors.json）
 ├── .gitignore
 └── README.md
 ```
@@ -712,11 +712,11 @@ LAN-Speaker/
   | 安装 Gradle | `gradle/actions/setup-gradle@v4`（`gradle-version: '8.9'`） |
   | 运行 JVM 单元测试 | `gradle testDebugUnitTest --no-daemon --stacktrace` |
   | 构建 Debug APK | `gradle assembleDebug --no-daemon --stacktrace` |
-  | 上传 APK | `actions/upload-artifact@v4`：`name: LAN-Speaker-android-debug`，`path: android-receiver/app/build/outputs/apk/debug/app-debug.apk`，`if-no-files-found: error`，保留 14 天 |
-  | 失败时上传测试报告 | `if: failure()`，`actions/upload-artifact@v4`：`name: LAN-Speaker-android-test-reports`，上传 `app/build/reports/tests/` 与 `app/build/test-results/`，保留 7 天 |
+  | 上传 APK | `actions/upload-artifact@v4`：`name: Hibiki-android-debug`，`path: android-receiver/app/build/outputs/apk/debug/app-debug.apk`，`if-no-files-found: error`，保留 14 天 |
+  | 失败时上传测试报告 | `if: failure()`，`actions/upload-artifact@v4`：`name: Hibiki-android-test-reports`，上传 `app/build/reports/tests/` 与 `app/build/test-results/`，保留 7 天 |
 
 - 构建版本：**AGP 8.7.2、Kotlin 2.1.0、Gradle 8.9、JDK 17**；`compileSdk = 34`、`targetSdk = 34`、`minSdk = 26`（具体以 `android-receiver/` 下 Gradle 文件为准）。
-- 测试失败会阻止 APK 上传；此时 `LAN-Speaker-android-test-reports` 可用于查看失败用例（HTML 报告 + JUnit XML）。
+- 测试失败会阻止 APK 上传；此时 `Hibiki-android-test-reports` 可用于查看失败用例（HTML 报告 + JUnit XML）。
 
 ### 14.2 Windows：Build PC Sender（`.github/workflows/build-pc.yml`）
 
@@ -729,10 +729,10 @@ LAN-Speaker/
   | 检出 | `actions/checkout@v4` |
   | 安装 .NET | `actions/setup-dotnet@v4`（`dotnet-version: '8.0.x'`） |
   | 查看 SDK | `dotnet --list-sdks` |
-  | 运行测试 | `dotnet test pc-sender/LAN-Speaker.sln -c Release` |
-  | 发布单文件 exe | `dotnet publish pc-sender/LAN-Speaker/LAN-Speaker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o pc-sender/publish/win-x64` |
-  | 校验产物 | 检查 `pc-sender/publish/win-x64/LAN-Speaker.exe` 存在且非空 |
-  | 上传 exe | `actions/upload-artifact@v4`：`name: LAN-Speaker-win-x64`，`path: pc-sender/publish/win-x64/LAN-Speaker.exe`，`if-no-files-found: error`，保留 14 天 |
+  | 运行测试 | `dotnet test pc-sender/Hibiki.sln -c Release` |
+  | 发布单文件 exe | `dotnet publish pc-sender/Hibiki/Hibiki.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o pc-sender/publish/win-x64` |
+  | 校验产物 | 检查 `pc-sender/publish/win-x64/Hibiki.exe` 存在且非空 |
+  | 上传 exe | `actions/upload-artifact@v4`：`name: Hibiki-win-x64`，`path: pc-sender/publish/win-x64/Hibiki.exe`，`if-no-files-found: error`，保留 14 天 |
 
 - 产物为 **win-x64 自包含单文件**（`--self-contained true` + `PublishSingleFile` + `IncludeNativeLibrariesForSelfExtract`），目标机器无需预装 .NET 8 运行时。
 - 测试失败会阻止 exe 上传。
@@ -761,21 +761,21 @@ LAN-Speaker/
 
 ```powershell
 # 运行全部 xUnit 测试（与 CI 相同的解决方案级测试）
-dotnet test pc-sender/LAN-Speaker.sln
+dotnet test pc-sender/Hibiki.sln
 
 # Release 配置测试（与 CI 一致）
-dotnet test pc-sender/LAN-Speaker.sln -c Release
+dotnet test pc-sender/Hibiki.sln -c Release
 
 # 直接运行 WPF 应用
-dotnet run --project pc-sender/LAN-Speaker/LAN-Speaker.csproj
+dotnet run --project pc-sender/Hibiki/Hibiki.csproj
 
 # 本地发布单文件 exe（与 CI 相同参数），输出到 pc-sender/publish/win-x64/
-dotnet publish pc-sender/LAN-Speaker/LAN-Speaker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o pc-sender/publish/win-x64
+dotnet publish pc-sender/Hibiki/Hibiki.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o pc-sender/publish/win-x64
 ```
 
 - 测试使用 xUnit，并直接加载仓库根目录的 `docs/test-vectors.json`（项目文件已配置复制到测试输出目录）；无需手工复制向量。
 - 本地发布输出目录 `pc-sender/publish/` 已在 `.gitignore` 中忽略。
-- 解决方案包含应用项目 `pc-sender/LAN-Speaker/LAN-Speaker.csproj`（`AssemblyName` 为 `LAN-Speaker`，`net8.0-windows`，WPF）与测试项目 `pc-sender/LanSpeaker.Tests/LanSpeaker.Tests.csproj`。
+- 解决方案包含应用项目 `pc-sender/Hibiki/Hibiki.csproj`（`AssemblyName` 为 `Hibiki`，`net8.0-windows`，WPF）与测试项目 `pc-sender/Hibiki.Tests/Hibiki.Tests.csproj`。
 
 ### 15.2 Android 接收端（Kotlin，无 Gradle Wrapper）
 
@@ -842,7 +842,7 @@ python tools/generate_test_vectors.py
 - **网络与辅助**（`NetworkingHelperTests`，27）：设备 ID 持久化/回退、定向广播计算、IPv4 校验与目标解析、码率计算、三模式发包节奏与无漂移、精确等待器/高精度计时器。
 - **界面文案与单位格式**（`UiTextTests`，15）：模式名称与设备状态的中文文案、发送码率/毫秒/字节/计数格式、数据新鲜度与过期提示。
 - **连接主按钮/阶段状态**（`UiConnectionStateTests`，15）：Idle 阶段的预连接尝试（`CanDisconnect=true`）显示「取消连接」并走断开路径；连接/握手中取消、已连接/切换中断开、取消/断开进行中的文案与禁用状态；`EffectivePhase` 将预连接尝试视为「正在连接」。
-- `TestVectors.cs` 提供向量加载与强类型数据模型；`LanSpeaker.Tests.csproj` 通过 `CopyToOutputDirectory` 链接仓库 `docs/test-vectors.json`。
+- `TestVectors.cs` 提供向量加载与强类型数据模型；`Hibiki.Tests.csproj` 通过 `CopyToOutputDirectory` 链接仓库 `docs/test-vectors.json`。
 
 ### 16.3 Android 接收端（纯 JVM JUnit 4：12 个测试类，79 个 `@Test` 用例）
 
@@ -859,7 +859,7 @@ python tools/generate_test_vectors.py
 
 - **语法**：在 **Windows PowerShell 5.1** 与 **PowerShell 7** 下用 `[System.Management.Automation.Language.Parser]::ParseFile` 验证均为 0 错误；脚本采用 UTF-8（带 BOM）+ CRLF，确保 Windows PowerShell 5.1 正确读取中文。
 - **帮助与参数**：`Get-Help` 可正常显示注释帮助；无效 `-Profile`、缺失/非 `.exe` 的 `-ExePath` 等在请求 UAC 之前即以中文报错并返回退出码 2（已实测，不触发提权或防火墙变更）。
-- **辅助逻辑**：通过测试夹具验证了 `-Profile` 解析/去重/冲突校验、`LAN-Speaker.exe` 多候选自动定位与“最近修改”选择、显式路径解析、参数引用（含空格路径）、以及 6 条端口规则 + 2 条程序规则名称的一致性。
+- **辅助逻辑**：通过测试夹具验证了 `-Profile` 解析/去重/冲突校验、`Hibiki.exe` 多候选自动定位与“最近修改”选择、显式路径解析、参数引用（含空格路径）、以及 6 条端口规则 + 2 条程序规则名称的一致性。
 - **规则绑定**：使用 `-WhatIf` 探针对 `New-NetFirewallRule` 的 `Direction`/`Action`/`Protocol`/`Profile`/`Enabled='True'`/`Program`/`Group`/`Description`/`Confirm=$false` 参数绑定做了只读校验（未写入任何真实规则）。
 - **CI 不执行真实防火墙变更**：脚本需要管理员权限且会修改系统防火墙状态，实际创建/删除规则需在 Windows 本机以管理员身份运行验证（`-Remove` 可一键撤销本脚本创建的 8 条规则）。
 
@@ -908,8 +908,8 @@ python tools/generate_test_vectors.py
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
 | 无法安装 APK | 未允许“安装未知应用”；Play Protect 拦截 | 设置 → 应用 → 特殊应用权限 → 安装未知应用，为文件管理器/浏览器授权；Play Protect 选“仍要安装” |
-| 收不到通知/通知栏没有操作按钮 | Android 13+ 未授予通知权限（应用仍会正常监听与播放） | 在应用提示条点 `打开通知设置`，或系统设置 → 应用 → LAN-Speaker 接收端 → 通知 → 允许；重新打开应用按提示授权 |
-| 息屏/切后台一会儿就断 | 电池优化/厂商后台限制杀掉前台服务；Wi-Fi 休眠 | 设置 → 电池 → 电池优化 → LAN-Speaker → 不优化/无限制；关闭“休眠时保持 WLAN 连接”相关省电策略；部分厂商还需允许自启动/后台活动；保持充电 |
+| 收不到通知/通知栏没有操作按钮 | Android 13+ 未授予通知权限（应用仍会正常监听与播放） | 在应用提示条点 `打开通知设置`，或系统设置 → 应用 → Hibiki 接收端 → 通知 → 允许；重新打开应用按提示授权 |
+| 息屏/切后台一会儿就断 | 电池优化/厂商后台限制杀掉前台服务；Wi-Fi 休眠 | 设置 → 电池 → 电池优化 → Hibiki → 不优化/无限制；关闭“休眠时保持 WLAN 连接”相关省电策略；部分厂商还需允许自启动/后台活动；保持充电 |
 | Android 14 上服务启动失败/立即停止（界面显示 `无法启动前台服务：…` 或 `启动监听失败：…`） | 从后台启动受限；系统拒绝前台服务；通知权限/前台服务类型异常；端口被占用 | 从应用界面（前台）点击 `开启监听`；确认应用已声明 `mediaPlayback` 前台服务类型并已授予通知权限；查看界面错误文本；更新到仓库最新构建 |
 | 服务被系统/任务清理杀掉 | 厂商省电策略或系统回收；用户强制停止应用 | 加入电池优化白名单；关闭“如果应用未使用则暂停应用活动”；不要强制停止；服务为 `START_STICKY`，被系统回收后若条件允许会尝试恢复监听，但无法保证；重新打开应用启动服务 |
 | 多个发送端争用 | Android 同时只接受一个活动发送端，第二个会收到 `busy` | 只保留一个 PC 发送端连接；停止其他会话 |
@@ -920,8 +920,8 @@ python tools/generate_test_vectors.py
 | 现象 | 处理 |
 |---|---|
 | 脚本提示“未获得管理员权限” | 在 UAC 提示中选“是”；或右键 PowerShell“以管理员身份运行”后直接执行 `.\scripts\allow-firewall.ps1` |
-| 脚本提示未找到 `LAN-Speaker.exe`，只创建了端口规则 | 先下载/构建 exe，再运行脚本；或加 `-ExePath "完整路径"` 重新运行 |
-| 规则创建了但仍连不上 | 检查 Windows 网络配置文件是否为“专用/域”（`Get-NetConnectionProfile`）；若为“公用”，把网络改为专用或运行 `-Profile Private,Public`；确认脚本未因组策略/第三方防火墙失效；查看 `Get-NetFirewallRule -Group 'LAN-Speaker'` 是否 Enabled |
+| 脚本提示未找到 `Hibiki.exe`，只创建了端口规则 | 先下载/构建 exe，再运行脚本；或加 `-ExePath "完整路径"` 重新运行 |
+| 规则创建了但仍连不上 | 检查 Windows 网络配置文件是否为“专用/域”（`Get-NetConnectionProfile`）；若为“公用”，把网络改为专用或运行 `-Profile Private,Public`；确认脚本未因组策略/第三方防火墙失效；查看 `Get-NetFirewallRule -Group 'Hibiki'` 是否 Enabled |
 | 想撤销脚本的改动 | `powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove`（删除本脚本创建的 8 条规则，不影响其他规则） |
 | 移动了 exe 后规则看似还在但不生效 | 程序规则按路径匹配；重新运行脚本（自动重新定位）或用 `-ExePath` 指定新路径 |
 | 组策略/公司电脑不允许创建本地防火墙规则 | 联系管理员按相同端口/程序放行；或使用不受管策略的私有设备 |
@@ -932,10 +932,10 @@ python tools/generate_test_vectors.py
 | 现象 | 处理 |
 |---|---|
 | Actions 没有自动运行 | 确认工作流文件已推送；仓库 Settings → Actions → General 允许 Actions；在 Actions 页手动 Run workflow（`workflow_dispatch`） |
-| 下载的 artifact 打不开/不是 exe/apk | Artifact 是 zip，请先解压；在解压目录中查找 `LAN-Speaker.exe` 或 `app-debug.apk` |
+| 下载的 artifact 打不开/不是 exe/apk | Artifact 是 zip，请先解压；在解压目录中查找 `Hibiki.exe` 或 `app-debug.apk` |
 | Artifact 链接失效 | 产物保留 14 天（测试报告 7 天）；重新 push 或手动 Run workflow 重新生成 |
 | Android 工作流失败 | 查看 Actions 日志；常见为 Gradle/AGP/Kotlin/JDK 版本或依赖解析、单元测试失败、Android SDK 平台缺失；仓库无 wrapper 属正常，工作流用 Gradle 8.9 |
-| PC 工作流失败 | 查看 Actions 日志；常见为测试失败、NuGet 恢复失败、发布路径/项目名不匹配；确保使用仓库中的 `pc-sender/LAN-Speaker.sln` 与上述路径 |
+| PC 工作流失败 | 查看 Actions 日志；常见为测试失败、NuGet 恢复失败、发布路径/项目名不匹配；确保使用仓库中的 `pc-sender/Hibiki.sln` 与上述路径 |
 | `dotnet` / `gradle` 找不到 | 本地开发需自行安装 .NET 8 SDK / JDK 17 / Android SDK / Gradle 8.9；不想配置环境就直接用 Actions 产物 |
 | 本地 Android 构建报 `SDK location not found` | 设置 `ANDROID_HOME` 或创建 `android-receiver/local.properties` 写入 `sdk.dir=...`；安装 Platform 34 与 Build-Tools |
 | 本地 Android 构建报 JDK 版本错误 | 使用 JDK 17，并确保 `JAVA_HOME` 指向 JDK 17（CI 使用 Temurin 17）；不要混用 JDK 8/11 等旧版本 |
@@ -979,17 +979,17 @@ python tools/generate_test_vectors.py
 
 | 文档 | 内容 |
 |---|---|
-| [docs/protocol.md](docs/protocol.md) | **LAN-Speaker Protocol v1 规范（已冻结）**：常量、发现、控制、音频、NACK、Jitter Buffer 契约、错误处理、JSON Schema、变更策略 |
+| [docs/protocol.md](docs/protocol.md) | **Hibiki Protocol v1 规范（已冻结）**：常量、发现、控制、音频、NACK、Jitter Buffer 契约、错误处理、JSON Schema、变更策略 |
 | [docs/test-vectors.json](docs/test-vectors.json) | 跨语言黄金测试向量（常量、5 个音频包、2 个 NACK、3 条发现消息、9 条控制消息） |
 | [tools/generate_test_vectors.py](tools/generate_test_vectors.py) | 生成黄金向量的 Python 脚本 |
 | [scripts/allow-firewall.ps1](scripts/allow-firewall.ps1) | Windows 防火墙一键放行/移除脚本（支持 `-Profile`、`-ExePath`、`-Remove`） |
 | [.github/workflows/build-pc.yml](.github/workflows/build-pc.yml) | Windows 发送端 CI：测试 + 单文件 exe 发布 + Artifact 上传 |
 | [.github/workflows/build-android.yml](.github/workflows/build-android.yml) | Android 接收端 CI：JVM 单元测试 + Debug APK 构建 + Artifact 上传 |
-| [pc-sender/LAN-Speaker.sln](pc-sender/LAN-Speaker.sln) | Windows 发送端解决方案（应用 + xUnit 测试） |
-| [pc-sender/LAN-Speaker/LAN-Speaker.csproj](pc-sender/LAN-Speaker/LAN-Speaker.csproj) | 发送端 WPF 应用项目（`net8.0-windows`，`AssemblyName=LAN-Speaker`） |
-| [pc-sender/LanSpeaker.Tests/LanSpeaker.Tests.csproj](pc-sender/LanSpeaker.Tests/LanSpeaker.Tests.csproj) | 发送端 xUnit 测试项目 |
+| [pc-sender/Hibiki.sln](pc-sender/Hibiki.sln) | Windows 发送端解决方案（应用 + xUnit 测试） |
+| [pc-sender/Hibiki/Hibiki.csproj](pc-sender/Hibiki/Hibiki.csproj) | 发送端 WPF 应用项目（`net8.0-windows`，`AssemblyName=Hibiki`） |
+| [pc-sender/Hibiki.Tests/Hibiki.Tests.csproj](pc-sender/Hibiki.Tests/Hibiki.Tests.csproj) | 发送端 xUnit 测试项目 |
 | [android-receiver/](android-receiver/) | Android 接收端工程（Kotlin + XML ViewBinding + Material 3；无 Gradle Wrapper） |
 
 ---
 
-**协议版本**：LAN-Speaker Protocol **v1（Frozen）** · 文档与实现如与 [docs/protocol.md](docs/protocol.md) 有出入，以规范为准。
+**协议版本**：Hibiki Protocol **v1（Frozen）** · 文档与实现如与 [docs/protocol.md](docs/protocol.md) 有出入，以规范为准。

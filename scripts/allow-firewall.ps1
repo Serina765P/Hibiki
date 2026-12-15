@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    一键允许 LAN-Speaker 通过 Windows Defender 防火墙（支持重复运行与一键删除）。
+    一键允许 Hibiki 通过 Windows Defender 防火墙（支持重复运行与一键删除）。
 
 .DESCRIPTION
-    本脚本为 LAN-Speaker 的 Windows 11 发送端（LAN-Speaker.exe）配置 Windows Defender 防火墙规则：
+    本脚本为 Hibiki 的 Windows 11 发送端（Hibiki.exe）配置 Windows Defender 防火墙规则：
       * 端口规则（入站 + 出站，共 6 条）：TCP 47821（控制通道）、UDP 47820（设备发现）、UDP 47822（音频通道）；
-      * 程序规则（入站 + 出站，共 2 条）：为检测到的 LAN-Speaker.exe 放行全部协议流量，
+      * 程序规则（入站 + 出站，共 2 条）：为检测到的 Hibiki.exe 放行全部协议流量，
         用于覆盖音乐模式 NACK 重传所需的临时 UDP 源端口回传（PC 的音频 UDP 套接字绑定临时端口）。
 
     默认只对「专用 (Private)」和「域 (Domain)」网络配置文件生效，不会修改「公用 (Public)」网络。
@@ -19,8 +19,8 @@
     示例：-Profile Private；-Profile Private,Domain,Public；-Profile Any。
 
 .PARAMETER ExePath
-    可选。LAN-Speaker.exe 的完整路径（也支持相对当前目录的相对路径）。
-    省略时脚本会自动在以下位置查找最近修改的 LAN-Speaker.exe：
+    可选。Hibiki.exe 的完整路径（也支持相对当前目录的相对路径）。
+    省略时脚本会自动在以下位置查找最近修改的 Hibiki.exe：
       脚本所在目录、仓库根目录、pc-sender/publish/win-x64、pc-sender 常见 bin 输出目录、
       当前目录、用户「下载 (Downloads)」目录（含最多 3 层子目录）以及桌面。
 
@@ -36,8 +36,8 @@
     以默认配置（Private, Domain）添加规则；非管理员会自动请求 UAC 提权。
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -ExePath "D:\Tools\LAN-Speaker\LAN-Speaker.exe"
-    显式指定 LAN-Speaker.exe 路径并添加程序规则。
+    powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -ExePath "D:\Tools\Hibiki\Hibiki.exe"
+    显式指定 Hibiki.exe 路径并添加程序规则。
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Profile Private,Public
@@ -45,12 +45,12 @@
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\allow-firewall.ps1 -Remove
-    删除由本脚本创建的全部 LAN-Speaker 防火墙规则。
+    删除由本脚本创建的全部 Hibiki 防火墙规则。
 
 .NOTES
     运行环境：Windows 11（Windows 10 亦可），Windows PowerShell 5.1 或 PowerShell 7+，需要管理员权限。
     依赖系统自带的 NetSecurity 模块（Get-NetFirewallRule / New-NetFirewallRule / Remove-NetFirewallRule）。
-    LAN-Speaker 协议为局域网明文传输，不含认证与加密，请仅在可信局域网中使用；本脚本不会关闭防火墙。
+    Hibiki 协议为局域网明文传输，不含认证与加密，请仅在可信局域网中使用；本脚本不会关闭防火墙。
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
@@ -71,69 +71,69 @@ $script:ExePathProvided = $PSBoundParameters.ContainsKey('ExePath')
 # ============================================================================
 # 常量与规则定义
 # ============================================================================
-$script:LanSpeakerRuleGroup = 'LAN-Speaker'
-$script:ProgramInboundRuleName = 'LAN-Speaker - Program Inbound (LAN-Speaker.exe)'
-$script:ProgramOutboundRuleName = 'LAN-Speaker - Program Outbound (LAN-Speaker.exe)'
+$script:HibikiRuleGroup = 'Hibiki'
+$script:ProgramInboundRuleName = 'Hibiki - Program Inbound (Hibiki.exe)'
+$script:ProgramOutboundRuleName = 'Hibiki - Program Outbound (Hibiki.exe)'
 
 $script:PortRuleDefinitions = @(
     [pscustomobject]@{
-        DisplayName = 'LAN-Speaker - TCP 47821 Inbound'
+        DisplayName = 'Hibiki - TCP 47821 Inbound'
         Direction   = 'Inbound'
         Protocol    = 'TCP'
         PortSide    = 'LocalPort'
         Port        = 47821
-        Description = 'LAN-Speaker 控制通道：允许入站 TCP 47821（NDJSON 控制信令）'
+        Description = 'Hibiki 控制通道：允许入站 TCP 47821（NDJSON 控制信令）'
     },
     [pscustomobject]@{
-        DisplayName = 'LAN-Speaker - UDP 47820 Inbound'
+        DisplayName = 'Hibiki - UDP 47820 Inbound'
         Direction   = 'Inbound'
         Protocol    = 'UDP'
         PortSide    = 'LocalPort'
         Port        = 47820
-        Description = 'LAN-Speaker 设备发现：允许入站 UDP 47820'
+        Description = 'Hibiki 设备发现：允许入站 UDP 47820'
     },
     [pscustomobject]@{
-        DisplayName = 'LAN-Speaker - UDP 47822 Inbound'
+        DisplayName = 'Hibiki - UDP 47822 Inbound'
         Direction   = 'Inbound'
         Protocol    = 'UDP'
         PortSide    = 'LocalPort'
         Port        = 47822
-        Description = 'LAN-Speaker 音频通道：允许入站 UDP 47822'
+        Description = 'Hibiki 音频通道：允许入站 UDP 47822'
     },
     [pscustomobject]@{
-        DisplayName = 'LAN-Speaker - TCP 47821 Outbound'
+        DisplayName = 'Hibiki - TCP 47821 Outbound'
         Direction   = 'Outbound'
         Protocol    = 'TCP'
         PortSide    = 'RemotePort'
         Port        = 47821
-        Description = 'LAN-Speaker 控制通道：允许出站 TCP 47821（连接 Android 接收端）'
+        Description = 'Hibiki 控制通道：允许出站 TCP 47821（连接 Android 接收端）'
     },
     [pscustomobject]@{
-        DisplayName = 'LAN-Speaker - UDP 47820 Outbound'
+        DisplayName = 'Hibiki - UDP 47820 Outbound'
         Direction   = 'Outbound'
         Protocol    = 'UDP'
         PortSide    = 'RemotePort'
         Port        = 47820
-        Description = 'LAN-Speaker 设备发现：允许出站 UDP 47820（发送广播发现请求）'
+        Description = 'Hibiki 设备发现：允许出站 UDP 47820（发送广播发现请求）'
     },
     [pscustomobject]@{
-        DisplayName = 'LAN-Speaker - UDP 47822 Outbound'
+        DisplayName = 'Hibiki - UDP 47822 Outbound'
         Direction   = 'Outbound'
         Protocol    = 'UDP'
         PortSide    = 'RemotePort'
         Port        = 47822
-        Description = 'LAN-Speaker 音频通道：允许出站 UDP 47822（发送 PCM 音频与 NACK 重传）'
+        Description = 'Hibiki 音频通道：允许出站 UDP 47822（发送 PCM 音频与 NACK 重传）'
     }
 )
 
 # 本脚本管理的全部规则显示名（删除 / 幂等清理时使用，顺序固定）
 $script:AllRuleDisplayNames = @(
-    'LAN-Speaker - TCP 47821 Inbound',
-    'LAN-Speaker - UDP 47820 Inbound',
-    'LAN-Speaker - UDP 47822 Inbound',
-    'LAN-Speaker - TCP 47821 Outbound',
-    'LAN-Speaker - UDP 47820 Outbound',
-    'LAN-Speaker - UDP 47822 Outbound',
+    'Hibiki - TCP 47821 Inbound',
+    'Hibiki - UDP 47820 Inbound',
+    'Hibiki - UDP 47822 Inbound',
+    'Hibiki - TCP 47821 Outbound',
+    'Hibiki - UDP 47820 Outbound',
+    'Hibiki - UDP 47822 Outbound',
     $script:ProgramInboundRuleName,
     $script:ProgramOutboundRuleName
 )
@@ -243,7 +243,7 @@ function Resolve-ExplicitExecutable {
     param([string]$Path)
 
     if ([string]::IsNullOrWhiteSpace($Path)) {
-        throw '指定的 -ExePath 为空。请提供 LAN-Speaker.exe 的完整路径，或省略 -ExePath 让脚本自动查找。'
+        throw '指定的 -ExePath 为空。请提供 Hibiki.exe 的完整路径，或省略 -ExePath 让脚本自动查找。'
     }
 
     $resolvedPath = $null
@@ -271,24 +271,24 @@ function ConvertTo-ArgumentToken {
 }
 
 # ============================================================================
-# 自动定位 LAN-Speaker.exe
+# 自动定位 Hibiki.exe
 # ============================================================================
-function Find-LanSpeakerExecutable {
+function Find-HibikiExecutable {
     param([string]$ScriptDirectory)
 
     $candidateList = @()
 
     # 1) 脚本所在目录（scripts/）与仓库常见输出位置
     if (-not [string]::IsNullOrWhiteSpace($ScriptDirectory)) {
-        $candidateList += (Join-Path $ScriptDirectory 'LAN-Speaker.exe')
+        $candidateList += (Join-Path $ScriptDirectory 'Hibiki.exe')
         $repoRoot = Split-Path -Parent $ScriptDirectory
         if (-not [string]::IsNullOrWhiteSpace($repoRoot)) {
-            $candidateList += (Join-Path $repoRoot 'LAN-Speaker.exe')
-            $candidateList += (Join-Path $repoRoot 'pc-sender\publish\win-x64\LAN-Speaker.exe')
-            $candidateList += (Join-Path $repoRoot 'pc-sender\LAN-Speaker\bin\Release\net8.0-windows\LAN-Speaker.exe')
-            $candidateList += (Join-Path $repoRoot 'pc-sender\LAN-Speaker\bin\Release\net8.0-windows\win-x64\LAN-Speaker.exe')
-            $candidateList += (Join-Path $repoRoot 'pc-sender\LAN-Speaker\bin\Release\net8.0-windows\win-x64\publish\LAN-Speaker.exe')
-            $candidateList += (Join-Path $repoRoot 'pc-sender\LAN-Speaker\bin\Debug\net8.0-windows\LAN-Speaker.exe')
+            $candidateList += (Join-Path $repoRoot 'Hibiki.exe')
+            $candidateList += (Join-Path $repoRoot 'pc-sender\publish\win-x64\Hibiki.exe')
+            $candidateList += (Join-Path $repoRoot 'pc-sender\Hibiki\bin\Release\net8.0-windows\Hibiki.exe')
+            $candidateList += (Join-Path $repoRoot 'pc-sender\Hibiki\bin\Release\net8.0-windows\win-x64\Hibiki.exe')
+            $candidateList += (Join-Path $repoRoot 'pc-sender\Hibiki\bin\Release\net8.0-windows\win-x64\publish\Hibiki.exe')
+            $candidateList += (Join-Path $repoRoot 'pc-sender\Hibiki\bin\Debug\net8.0-windows\Hibiki.exe')
         }
     }
 
@@ -296,9 +296,9 @@ function Find-LanSpeakerExecutable {
     try {
         $currentDirectory = (Get-Location).Path
         if (-not [string]::IsNullOrWhiteSpace($currentDirectory)) {
-            $candidateList += (Join-Path $currentDirectory 'LAN-Speaker.exe')
-            $candidateList += (Join-Path $currentDirectory 'publish\win-x64\LAN-Speaker.exe')
-            $candidateList += (Join-Path $currentDirectory 'pc-sender\publish\win-x64\LAN-Speaker.exe')
+            $candidateList += (Join-Path $currentDirectory 'Hibiki.exe')
+            $candidateList += (Join-Path $currentDirectory 'publish\win-x64\Hibiki.exe')
+            $candidateList += (Join-Path $currentDirectory 'pc-sender\publish\win-x64\Hibiki.exe')
         }
     } catch {
         # 当前目录不可用时忽略
@@ -311,15 +311,15 @@ function Find-LanSpeakerExecutable {
             foreach ($folderName in @('Downloads', 'Desktop')) {
                 $folder = Join-Path $userProfile $folderName
                 if (-not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
-                $candidateList += (Join-Path $folder 'LAN-Speaker.exe')
-                $candidateList += (Join-Path $folder 'LAN-Speaker-win-x64\LAN-Speaker.exe')
-                $candidateList += (Join-Path $folder 'LAN-Speaker-win-x64 (1)\LAN-Speaker.exe')
+                $candidateList += (Join-Path $folder 'Hibiki.exe')
+                $candidateList += (Join-Path $folder 'Hibiki-win-x64\Hibiki.exe')
+                $candidateList += (Join-Path $folder 'Hibiki-win-x64 (1)\Hibiki.exe')
             }
 
             $downloads = Join-Path $userProfile 'Downloads'
             if (Test-Path -LiteralPath $downloads -PathType Container) {
                 try {
-                    $searchResults = @(Get-ChildItem -LiteralPath $downloads -Filter 'LAN-Speaker.exe' -File -Recurse -Depth 3 -ErrorAction SilentlyContinue)
+                    $searchResults = @(Get-ChildItem -LiteralPath $downloads -Filter 'Hibiki.exe' -File -Recurse -Depth 3 -ErrorAction SilentlyContinue)
                     foreach ($item in $searchResults) {
                         $candidateList += $item.FullName
                     }
@@ -332,7 +332,7 @@ function Find-LanSpeakerExecutable {
         # 无法读取用户目录时忽略
     }
 
-    # 去重、确认文件存在且文件名确实为 LAN-Speaker.exe
+    # 去重、确认文件存在且文件名确实为 Hibiki.exe
     $seen = @{}
     $found = @()
     foreach ($candidate in $candidateList) {
@@ -343,7 +343,7 @@ function Find-LanSpeakerExecutable {
         try {
             if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
             $file = Get-Item -LiteralPath $candidate -ErrorAction Stop
-            if ($file.Name -ieq 'LAN-Speaker.exe') {
+            if ($file.Name -ieq 'Hibiki.exe') {
                 $found += $file
             }
         } catch {
@@ -367,7 +367,7 @@ function Resolve-TargetExecutable {
         }
     }
 
-    $found = @(Find-LanSpeakerExecutable -ScriptDirectory $ScriptDirectory)
+    $found = @(Find-HibikiExecutable -ScriptDirectory $ScriptDirectory)
     if ($found.Count -eq 0) {
         return [pscustomobject]@{
             Path       = $null
@@ -389,7 +389,7 @@ function Resolve-TargetExecutable {
 # ============================================================================
 # 防火墙规则操作
 # ============================================================================
-function Remove-LanSpeakerRules {
+function Remove-HibikiRules {
     param([string[]]$DisplayNames)
 
     $removedRules = @()
@@ -404,7 +404,7 @@ function Remove-LanSpeakerRules {
     return $removedRules
 }
 
-function New-LanSpeakerRules {
+function New-HibikiRules {
     param(
         [string[]]$Profiles,
         [string]$ExecutablePath
@@ -429,7 +429,7 @@ function New-LanSpeakerRules {
                 Protocol    = $definition.Protocol
                 Profile     = $profileArgument
                 Enabled     = 'True'
-                Group       = $script:LanSpeakerRuleGroup
+                Group       = $script:HibikiRuleGroup
                 Description = $definition.Description
                 Confirm     = $false
                 ErrorAction = 'Stop'
@@ -448,17 +448,17 @@ function New-LanSpeakerRules {
 
         if (-not [string]::IsNullOrWhiteSpace($ExecutablePath)) {
             Write-Host ''
-            Write-Host '程序规则（放行 LAN-Speaker.exe 的全部协议流量，覆盖 NACK 回传使用的临时 UDP 端口）：' -ForegroundColor Cyan
+            Write-Host '程序规则（放行 Hibiki.exe 的全部协议流量，覆盖 NACK 回传使用的临时 UDP 端口）：' -ForegroundColor Cyan
             $programDefinitions = @(
                 [pscustomobject]@{
                     DisplayName = $script:ProgramInboundRuleName
                     Direction   = 'Inbound'
-                    Description = 'LAN-Speaker 程序入站放行：允许局域网内主机向 LAN-Speaker.exe 回传数据（含音乐模式 NACK 与临时 UDP 端口）'
+                    Description = 'Hibiki 程序入站放行：允许局域网内主机向 Hibiki.exe 回传数据（含音乐模式 NACK 与临时 UDP 端口）'
                 },
                 [pscustomobject]@{
                     DisplayName = $script:ProgramOutboundRuleName
                     Direction   = 'Outbound'
-                    Description = 'LAN-Speaker 程序出站放行：允许 LAN-Speaker.exe 发起发现、控制、音频与 NACK 重传流量'
+                    Description = 'Hibiki 程序出站放行：允许 Hibiki.exe 发起发现、控制、音频与 NACK 重传流量'
                 }
             )
             $programIndex = 0
@@ -472,7 +472,7 @@ function New-LanSpeakerRules {
                     Program     = $ExecutablePath
                     Profile     = $profileArgument
                     Enabled     = 'True'
-                    Group       = $script:LanSpeakerRuleGroup
+                    Group       = $script:HibikiRuleGroup
                     Description = $programDefinition.Description
                     Confirm     = $false
                     ErrorAction = 'Stop'
@@ -632,7 +632,7 @@ function Start-ElevatedSelf {
 # ============================================================================
 # 主流程
 # ============================================================================
-function Invoke-LanSpeakerFirewallSetup {
+function Invoke-HibikiFirewallSetup {
     param(
         [string[]]$ProfileInput,
         [string]$ExePathInput,
@@ -657,7 +657,7 @@ function Invoke-LanSpeakerFirewallSetup {
         } catch {
             Write-Host ''
             Write-Err $_.Exception.Message
-            Write-Host '        省略 -ExePath 时脚本会自动查找 LAN-Speaker.exe；也可以提供 LAN-Speaker.exe 的完整路径。' -ForegroundColor DarkGray
+            Write-Host '        省略 -ExePath 时脚本会自动查找 Hibiki.exe；也可以提供 Hibiki.exe 的完整路径。' -ForegroundColor DarkGray
             return 2
         }
     }
@@ -667,9 +667,9 @@ function Invoke-LanSpeakerFirewallSetup {
         return (Start-ElevatedSelf -Profiles $profiles -ResolvedExePath $explicitExe -RemoveRules $RemoveRules)
     }
 
-    Write-Section -Text 'LAN-Speaker 防火墙一键配置'
+    Write-Section -Text 'Hibiki 防火墙一键配置'
     Write-Info "网络配置文件：$(Get-ProfileDisplayText -Profiles $profiles)"
-    Write-Info "规则分组：$($script:LanSpeakerRuleGroup)"
+    Write-Info "规则分组：$($script:HibikiRuleGroup)"
 
     # --- 3. 运行环境检查 ---
     foreach ($commandName in @('Get-NetFirewallRule', 'New-NetFirewallRule', 'Remove-NetFirewallRule')) {
@@ -692,16 +692,16 @@ function Invoke-LanSpeakerFirewallSetup {
     # --- 4. 删除模式 ---
     if ($RemoveRules) {
         Write-Host ''
-        Write-Host '正在删除由本脚本创建的 LAN-Speaker 防火墙规则...' -ForegroundColor Cyan
+        Write-Host '正在删除由本脚本创建的 Hibiki 防火墙规则...' -ForegroundColor Cyan
         try {
-            $removedRules = @(Remove-LanSpeakerRules -DisplayNames $script:AllRuleDisplayNames)
+            $removedRules = @(Remove-HibikiRules -DisplayNames $script:AllRuleDisplayNames)
         } catch {
             Write-Err "删除规则失败：$($_.Exception.Message)"
             Write-Host '        请确认当前窗口以管理员身份运行，并检查 Windows Defender 防火墙服务是否正常。' -ForegroundColor DarkGray
             return 1
         }
         if ($removedRules.Count -eq 0) {
-            Write-Info '未发现由本脚本创建的 LAN-Speaker 防火墙规则，无需删除。'
+            Write-Info '未发现由本脚本创建的 Hibiki 防火墙规则，无需删除。'
             Write-Host ''
             Write-Ok '完成：未改动任何防火墙规则。'
         } else {
@@ -709,29 +709,29 @@ function Invoke-LanSpeakerFirewallSetup {
                 Write-Host "  - 已删除：$name" -ForegroundColor Green
             }
             Write-Host ''
-            Write-Ok "完成：已删除 $($removedRules.Count) 条 LAN-Speaker 防火墙规则，未改动其他任何规则。"
+            Write-Ok "完成：已删除 $($removedRules.Count) 条 Hibiki 防火墙规则，未改动其他任何规则。"
         }
         return 0
     }
 
-    # --- 5. 定位 LAN-Speaker.exe ---
+    # --- 5. 定位 Hibiki.exe ---
     Write-Host ''
-    Write-Host '正在定位 LAN-Speaker.exe...' -ForegroundColor Cyan
+    Write-Host '正在定位 Hibiki.exe...' -ForegroundColor Cyan
     $target = Resolve-TargetExecutable -ScriptDirectory $script:ScriptDirectory -ExplicitPath $explicitExe
     if ($null -eq $target.Path) {
-        Write-Warn '未自动找到 LAN-Speaker.exe，本次只创建端口规则。'
-        Write-Host '        程序级规则用于覆盖音乐模式 NACK 回传使用的临时 UDP 端口；建议先下载或构建 LAN-Speaker.exe，' -ForegroundColor Yellow
-        Write-Host '        再重新运行本脚本，或使用 -ExePath 指定 LAN-Speaker.exe 的完整路径。' -ForegroundColor Yellow
+        Write-Warn '未自动找到 Hibiki.exe，本次只创建端口规则。'
+        Write-Host '        程序级规则用于覆盖音乐模式 NACK 回传使用的临时 UDP 端口；建议先下载或构建 Hibiki.exe，' -ForegroundColor Yellow
+        Write-Host '        再重新运行本脚本，或使用 -ExePath 指定 Hibiki.exe 的完整路径。' -ForegroundColor Yellow
     } elseif ($target.Source -eq 'explicit') {
         Write-Info "使用 -ExePath 指定的程序：$($target.Path)"
         $exeLeafName = Split-Path -Leaf $target.Path
-        if ($exeLeafName -ine 'LAN-Speaker.exe') {
-            Write-Warn "指定的文件名是「$exeLeafName」，并非 LAN-Speaker.exe；程序规则仍会按该文件放行。"
+        if ($exeLeafName -ine 'Hibiki.exe') {
+            Write-Warn "指定的文件名是「$exeLeafName」，并非 Hibiki.exe；程序规则仍会按该文件放行。"
         }
     } else {
-        Write-Info "已定位到 LAN-Speaker.exe：$($target.Path)"
+        Write-Info "已定位到 Hibiki.exe：$($target.Path)"
         if (@($target.Candidates).Count -gt 1) {
-            Write-Warn "检测到 $(@($target.Candidates).Count) 个 LAN-Speaker.exe，已选择最近修改的一个；如需指定其他位置，请使用 -ExePath。"
+            Write-Warn "检测到 $(@($target.Candidates).Count) 个 Hibiki.exe，已选择最近修改的一个；如需指定其他位置，请使用 -ExePath。"
         }
     }
 
@@ -739,7 +739,7 @@ function Invoke-LanSpeakerFirewallSetup {
     Write-Host ''
     Write-Host '正在清理同名旧规则（保证可重复运行）...' -ForegroundColor Cyan
     try {
-        $removedExisting = @(Remove-LanSpeakerRules -DisplayNames $script:AllRuleDisplayNames)
+        $removedExisting = @(Remove-HibikiRules -DisplayNames $script:AllRuleDisplayNames)
     } catch {
         Write-Err "清理同名旧规则失败：$($_.Exception.Message)"
         Write-Host '        请确认当前窗口以管理员身份运行，并检查 Windows Defender 防火墙服务是否正常。' -ForegroundColor DarkGray
@@ -753,7 +753,7 @@ function Invoke-LanSpeakerFirewallSetup {
 
     # --- 7. 创建新规则 ---
     try {
-        $summary = New-LanSpeakerRules -Profiles $profiles -ExecutablePath $target.Path
+        $summary = New-HibikiRules -Profiles $profiles -ExecutablePath $target.Path
     } catch {
         Write-Host ''
         Write-Err $_.Exception.Message
@@ -766,13 +766,13 @@ function Invoke-LanSpeakerFirewallSetup {
     Write-Host '------------------------------------------------------------' -ForegroundColor DarkGray
     Write-Ok "完成：共创建 $($summary.TotalCount) 条规则（端口规则 $($summary.PortCount) 条，程序规则 $($summary.ProgramCount) 条）。"
     Write-Host "        网络配置文件：$(Get-ProfileDisplayText -Profiles $profiles)" -ForegroundColor Gray
-    Write-Host "        规则分组：$($script:LanSpeakerRuleGroup)（可在「高级安全 Windows Defender 防火墙」中查看）" -ForegroundColor Gray
+    Write-Host "        规则分组：$($script:HibikiRuleGroup)（可在「高级安全 Windows Defender 防火墙」中查看）" -ForegroundColor Gray
     Write-Host '        提示：' -ForegroundColor Gray
     Write-Host '          - 如需删除本脚本创建的规则，请重新运行本脚本并加上 -Remove 参数。' -ForegroundColor Gray
-    Write-Host '          - 若之后移动了 LAN-Speaker.exe，请重新运行本脚本以更新程序规则。' -ForegroundColor Gray
+    Write-Host '          - 若之后移动了 Hibiki.exe，请重新运行本脚本以更新程序规则。' -ForegroundColor Gray
     Write-Host '          - 本脚本不会关闭防火墙，也不会修改其他任何防火墙规则。' -ForegroundColor Gray
     if ($summary.ProgramCount -eq 0) {
-        Write-Warn '本次未创建程序级规则：请下载或构建 LAN-Speaker.exe 后重新运行本脚本，或使用 -ExePath 指定路径。'
+        Write-Warn '本次未创建程序级规则：请下载或构建 Hibiki.exe 后重新运行本脚本，或使用 -ExePath 指定路径。'
     }
     return 0
 }
@@ -782,7 +782,7 @@ function Invoke-LanSpeakerFirewallSetup {
 # ============================================================================
 $script:ExitCode = 1
 try {
-    $script:ExitCode = Invoke-LanSpeakerFirewallSetup -ProfileInput $Profile -ExePathInput $ExePath -ExePathProvided $script:ExePathProvided -RemoveRules ([bool]$Remove)
+    $script:ExitCode = Invoke-HibikiFirewallSetup -ProfileInput $Profile -ExePathInput $ExePath -ExePathProvided $script:ExePathProvided -RemoveRules ([bool]$Remove)
 } catch {
     Write-Host ''
     Write-Err "执行失败：$($_.Exception.Message)"

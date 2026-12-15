@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LanSpeakerReceiver"
+rootProject.name = "HibikiReceiver"
 include(":app")

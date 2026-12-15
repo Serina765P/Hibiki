@@ -1,6 +1,6 @@
 {
   "protocolVersion": 1,
-  "description": "LAN-Speaker protocol v1 golden vectors. All multi-byte integers and PCM samples in UDP audio/NACK packets are big-endian. Control/discovery messages are single-line UTF-8 JSON.",
+  "description": "Hibiki protocol v1 golden vectors. All multi-byte integers and PCM samples in UDP audio/NACK packets are big-endian. Control/discovery messages are single-line UTF-8 JSON.",
   "constants": {
     "ports": {
       "discoveryUdp": 47820,

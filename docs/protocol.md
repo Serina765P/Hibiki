@@ -1,4 +1,4 @@
-# LAN-Speaker 协议规范（Protocol v1）
+# Hibiki 协议规范（Protocol v1）
 
 > 状态：**已冻结（Frozen）**。`pc-sender/` 与 `android-receiver/` 的唯一权威协议来源。
 > 修改本文件必须同步修改 `docs/test-vectors.json`（由 `tools/generate_test_vectors.py` 生成）并提升协议版本。
@@ -438,8 +438,8 @@ Android 必须使用原生 `AudioTrack`（不得使用 NDK/C++），所有模式
 
 - 协议面向受信任的局域网，**没有认证、加密或完整性保护**。不要在不可信网络中使用。多播锁、通知权限、防火墙规则和明文局域网传输是预期设计。
 - 一个 Android 实例同时只服务一个 PC 发送端；发现应答可能被局域网内任意主机请求。
-- 防火墙：Android 侧无需入站配置（Android 无 Windows 防火墙）；Windows 侧需要允许 `LAN-Speaker.exe` 入站/出站以及 TCP 47821、UDP 47820/47822 的局域网通信，并提供 `scripts/allow-firewall.ps1`。PC 的 NACK 回传使用临时 UDP 源端口，因此**按程序放行**是推荐方式；端口规则用于固定端口流量。
-- 无线环境建议：PC 与 Android 同一子网，关闭 AP 隔离 / 客户端隔离，Android 关闭对 LAN-Speaker 的电池优化（前台服务 + WakeLock/WifiLock 已尽量保活）。
+- 防火墙：Android 侧无需入站配置（Android 无 Windows 防火墙）；Windows 侧需要允许 `Hibiki.exe` 入站/出站以及 TCP 47821、UDP 47820/47822 的局域网通信，并提供 `scripts/allow-firewall.ps1`。PC 的 NACK 回传使用临时 UDP 源端口，因此**按程序放行**是推荐方式；端口规则用于固定端口流量。
+- 无线环境建议：PC 与 Android 同一子网，关闭 AP 隔离 / 客户端隔离，Android 关闭对 Hibiki 的电池优化（前台服务 + WakeLock/WifiLock 已尽量保活）。
 
 ---
 
@@ -480,8 +480,8 @@ Android 必须使用原生 `AudioTrack`（不得使用 NDK/C++），所有模式
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lan-speaker.local/schema/control-v1.json",
-  "title": "LAN-Speaker TCP control message (protocol v1)",
+  "$id": "https://hibiki.local/schema/control-v1.json",
+  "title": "Hibiki TCP control message (protocol v1)",
   "oneOf": [
     { "$ref": "#/$defs/hello" },
     { "$ref": "#/$defs/helloAck" },
